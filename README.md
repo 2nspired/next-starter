@@ -61,6 +61,8 @@ Fill in the values from your Supabase project dashboard:
 - `DATABASE_URL` uses the **connection pooler** (port 6543) — used at runtime by `@prisma/adapter-pg`.
 - `DIRECT_URL` uses a **direct connection** (port 5432) — used only for migrations (`prisma migrate`).
 
+> **Important:** Env vars are validated against `src/env.ts`. Validation is **skipped in development**, so `npm run dev` boots even with a half-filled `.env` — but `npm run build` **requires every variable** and will fail without them. Make sure your `.env` is complete before building or deploying. To intentionally bypass validation (e.g. a CI build step), set `SKIP_ENV_VALIDATION=1`.
+
 ### 4. Run SQL setup scripts
 
 Open the **SQL Editor** in your Supabase dashboard and run these files in order:
