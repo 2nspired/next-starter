@@ -11,8 +11,14 @@ export async function GET(request: NextRequest) {
 		const token_hash = searchParams.get("token_hash");
 		const type = searchParams.get("type") as EmailOtpType | null;
 		const code = searchParams.get("code");
-		// `next` is a user-supplied path, so it can't be statically typed as a Route.
-		const next = (searchParams.get("next") ?? "/") as Route;
+		// `next` is user-supplied, so only allow same-origin relative paths to
+		// avoid an open redirect (e.g. `?next=//evil.com`). Anything else → "/".
+		const requestedNext = searchParams.get("next") ?? "/";
+		const isSafeNext =
+			requestedNext.startsWith("/") &&
+			!requestedNext.startsWith("//") &&
+			!requestedNext.startsWith("/\\");
+		const next = (isSafeNext ? requestedNext : "/") as Route;
 
 		const supabase = await supabaseServerClient();
 
