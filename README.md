@@ -22,6 +22,11 @@ Use this template so you skip project setup and go straight to building features
 
 ## Getting Started
 
+### Prerequisites
+
+- **Node.js 22+** (the repo pins the version in `.nvmrc` — run `nvm use` to match)
+- A [Supabase](https://supabase.com/) account for auth + Postgres
+
 ### 1. Create a new repo from the template
 
 Click **"Use this template"** on GitHub, then:
