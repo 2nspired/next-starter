@@ -47,6 +47,25 @@ export function fillEmptyValues(text: string, values: Record<string, string>) {
 	);
 }
 
+/**
+ * The settings whose port isn't the one in supabase/config.jsonc. They would lead to another project's
+ * database, and setup would apply this project's migrations there.
+ */
+export function wrongPorts(envText: string, config: string) {
+	const env = parseEnv(envText);
+	const sections = {
+		NEXT_PUBLIC_SUPABASE_URL: "api",
+		DIRECT_URL: "db",
+		DATABASE_URL: "pooler",
+	};
+	return Object.entries(sections)
+		.filter(([key, section]) => {
+			const port = config.match(new RegExp(`"${section}": \\{[^}]*?"port": (\\d+)`))?.[1];
+			return port !== URL.parse(env[key] ?? "")?.port;
+		})
+		.map(([key]) => key);
+}
+
 /** Whether these settings are for the Supabase on this computer, and not for a hosted project. */
 export function usesLocalSupabase(envText: string) {
 	const { NEXT_PUBLIC_SUPABASE_URL, DIRECT_URL } = parseEnv(envText);

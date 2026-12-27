@@ -12,7 +12,7 @@ export default function ForgotPasswordPage() {
 		<AuthCard title="Forgot password" description="Enter your email to receive a reset link">
 			<AuthForm
 				action={requestPasswordReset}
-				fields={[{ name: "email", label: "Email", autoComplete: "email" }]}
+				fields={[{ name: "email", label: "Email", type: "email", autoComplete: "email" }]}
 				submitLabel="Send reset link"
 				pendingLabel="Sending…"
 			/>

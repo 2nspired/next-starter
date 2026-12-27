@@ -297,6 +297,10 @@
 				"recovery": {
 					"subject": "Reset your password",
 					"content_path": "./supabase/templates/recovery.html"
+				},
+				"email_change": {
+					"subject": "Confirm your new email address",
+					"content_path": "./supabase/templates/email_change.html"
 				}
 			},
 

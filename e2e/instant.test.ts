@@ -10,7 +10,7 @@ test("the landing page shows before the server answers", async ({ page, baseURL 
 		page,
 		async () => {
 			await page.goto("/");
-			await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
+			await expect(page.getByRole("link", { name: "Sign up" })).toBeVisible();
 		},
 		{ baseURL }
 	);
@@ -20,7 +20,7 @@ test("sign-in opens instantly from the landing page", async ({ page }) => {
 	await page.goto("/");
 
 	await instant(page, async () => {
-		await page.getByRole("link", { name: "Get started" }).click();
+		await page.getByRole("link", { name: "Sign in" }).click();
 		await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 	});
 });

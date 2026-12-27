@@ -73,9 +73,11 @@ settings, passwords and deleting things for good, look at `src/app/(main)/accoun
 **Database changes**
 
 1. Edit `src/prisma/contract.prisma`.
-2. `npm run db:emit`, then `npm run db:plan -- --name <change>`.
+2. `npm run db:emit`, then `npm run db:plan -- --name <change>`. When you drop or rename a table or column,
+   add `--delete Item` or `--rename Item:Task`. Without it the command refuses.
 3. Read the new `migrations/app/<dir>/migration.ts`. For SQL the contract can't express (grants,
-   triggers), add a `rawSql` step like the ones in the `init` migration, then run the file with `node`.
+   triggers), add a `rawSql` step, then run the file with `node`. A new table needs its grants, see
+   [docs/architecture.md](docs/architecture.md#a-new-table).
 4. `npm run db:migrate`, then commit the contract, `contract.json`, `contract.d.ts` and `migrations/`.
 
 Never edit `ops.json`, `contract.json`, `contract.d.ts`, or a migration that is already deployed. Never

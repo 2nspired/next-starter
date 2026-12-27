@@ -30,8 +30,8 @@ test.describe("signed out", () => {
 	});
 });
 
-test("a user can't mark their own account as still needing a password", async ({ createUser }) => {
-	// That mark lets /auth/reset skip the current password, see resetPassword() in actions.ts.
+test("a user can't change whether their password counts as their own", async ({ createUser }) => {
+	// Without that mark, /auth/reset skips the current password. See resetPassword() in actions.ts.
 	const user = await createUser();
 	const { data } = await createPublicClient().auth.signInWithPassword(user);
 	await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/user`, {
@@ -42,13 +42,19 @@ test("a user can't mark their own account as still needing a password", async ({
 			"content-type": "application/json",
 		},
 		body: JSON.stringify({
-			app_metadata: { needs_password: true },
-			data: { needs_password: true },
+			app_metadata: { password_chosen_for: false },
+			data: { password_chosen_for: false },
 		}),
 	});
 
 	const { data: stored } = await admin.auth.admin.getUserById(user.id);
-	expect(stored.user?.app_metadata).not.toHaveProperty("needs_password");
+	expect(stored.user?.app_metadata.password_chosen_for).toBe(user.email);
+});
+
+test("signing out stays on the address the visitor used", async ({ request }) => {
+	const response = await request.post("/auth/signout", { maxRedirects: 0 });
+	expect(response.status()).toBe(303);
+	expect(response.headers().location).toBe("/login");
 });
 
 test("link previews and app icons are not sent to /login", async ({ request }) => {

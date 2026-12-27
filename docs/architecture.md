@@ -40,12 +40,19 @@ confirm it.
 **Links in emails** open `/auth/confirm`, which shows a button before it uses the link. Email scanners
 open links too, and would use them up.
 
-A new account gets a random password until the owner has chosen one, and `needs_password` in its
-`app_metadata` marks it. Both are set with the secret key, so Supabase doesn't email a new user that their
-password was changed.
+By calling Supabase directly, someone can still register your address with a password they know. So the
+first time you open a link, the account gets a random password until you choose your own.
+`password_chosen_for` in `app_metadata` holds the address you chose it for, and only the secret key can
+change it. Accounts made outside this app don't have it, so they go through the same step, even when their
+password was changed on `/account`: knowing a password doesn't prove that the address is yours.
 
-**Changing the password** happens on `/account` and takes the current one. Right after opening a link from
-an email, `/auth/reset` does it without. Either way Supabase signs the user out on other devices and
+**Changing the email address** has no form yet, but anyone can ask Supabase for it directly. Both addresses
+get a link, and `/auth/confirm` handles them without signing anyone in. The old password works until the
+next link to the new address is used, and then the account gets a random one again. That way nobody can move
+their account to your address and keep access to it.
+
+**Changing the password** happens on `/account` and takes the current one. For 15 minutes after opening a
+link from an email, `/auth/reset` does it without. Either way Supabase signs the user out on other devices and
 emails them, so they notice when it wasn't them.
 
 **Deleting an account**, also on `/account`, asks for the password again. It deletes the user in Supabase,
@@ -82,8 +89,40 @@ Through the Supabase API, signed-in users can read their own rows and change not
 doesn't use it for tables. If you never plan to, turn it off in the project's Data API settings. The
 end-to-end tests use it, so keep it on locally.
 
+### A new table
+
+Give it `@@rls` in `contract.prisma`, and a policy like `item_select_own` if browsers may read it. Then add
+its grants to the end of the new migration, import `rawSql` there, and run the file with `node`:
+
+```ts
+rawSql({
+	id: "supabase.task_grants",
+	label: "Limit what the Data API can do with tasks",
+	operationClass: "additive",
+	target: { id: "postgres" },
+	precheck: [],
+	execute: [
+		{
+			description: "browsers read, the server and the tests do the rest",
+			sql: `REVOKE ALL ON public.task FROM anon, authenticated;
+GRANT SELECT ON public.task TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.task TO service_role`,
+		},
+	],
+	postcheck: [],
+}),
+```
+
+Leave out the line for `authenticated` when only your server uses the table.
+
+New functions are private too. If a policy or the browser calls one, add
+`GRANT EXECUTE ON FUNCTION public.my_function TO authenticated`, and for the admin client `service_role`.
+Trigger functions don't need it.
+
+### Profiles
+
 A database trigger creates the `user_profile` row when someone signs up, and updates it when their email
-changes.
+changes. Users who were in Supabase before the first migration get theirs from that migration.
 
 ## Rendering
 

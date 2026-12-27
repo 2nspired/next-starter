@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 
 import {
+	type EmailLink,
 	emailLinkSchema,
 	emailOnlySchema,
 	loginSchema,
@@ -16,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/types/action-result";
 
 function fail(error: string, formData: FormData, field?: string): FormState {
-	return { error, field, email: String(formData.get("email") ?? "") };
+	return { error, field, values: { email: String(formData.get("email") ?? "") } };
 }
 
 function invalid({ issues: [issue] }: z.ZodError, formData: FormData) {
@@ -53,7 +54,11 @@ export async function signup(_state: FormState, formData: FormData): Promise<For
 	const { error } = await supabase.auth.signInWithOtp({ email: parsed.data.email });
 	if (error) {
 		console.error("[SIGN_UP] Could not send email:", error.code, error.message);
-		return fail("We could not send the email. Try again in a minute.", formData);
+		// Too many emails: to this address, which only happens to known ones, or for the whole project.
+		// Showing it would reveal the account, so /auth/check-email says what to do for everyone.
+		if (error.code !== "over_email_send_rate_limit") {
+			return fail("We could not send the email. Try again in a minute.", formData);
+		}
 	}
 
 	redirect("/auth/check-email");
@@ -78,6 +83,7 @@ export async function requestPasswordReset(
 export async function confirmEmail(formData: FormData) {
 	const parsed = emailLinkSchema.safeParse(Object.fromEntries(formData));
 	if (!parsed.success) redirect("/auth/error?reason=invalid_link");
+	if (parsed.data.type === "email_change") return confirmNewAddress(parsed.data);
 
 	const supabase = await createClient();
 	const { data, error } = await supabase.auth.verifyOtp(parsed.data);
@@ -86,68 +92,121 @@ export async function confirmEmail(formData: FormData) {
 		redirect("/auth/error?reason=invalid_link");
 	}
 
-	if (isFirstConfirmation(data.user)) {
-		// Anyone can register any address straight through Supabase, with a password they know. Now
-		// that the real owner is here, make sure that password stops working.
-		const passwordError = await setFirstPassword(supabase, data.user, `${randomUUID()}-Aa1`, true);
-		if (passwordError) {
-			console.error(
-				"[CONFIRM] Could not secure account:",
-				passwordError.code,
-				passwordError.message
-			);
+	if (!hasOwnPassword(data.user)) {
+		// Anyone can register any address straight through Supabase, with a password they know. Until
+		// the real owner has chosen one here, whatever password the account has stops working.
+		const password = randomPassword();
+		const { error: passwordError } = await createAdminClient().auth.admin.updateUserById(
+			data.user.id,
+			{ password, app_metadata: { password_chosen_for: false } }
+		);
+		const failure = passwordError ?? (await signInAgain(supabase, data.user, password));
+		if (failure) {
+			console.error("[CONFIRM] Could not secure account:", failure.code, failure.message);
+			// The address is confirmed now, so that password would start working. This way needs no admin
+			// key, but Supabase emails the owner that their password was changed.
+			if (passwordError) {
+				const { error } = await supabase.auth.updateUser({ password: randomPassword() });
+				if (error) console.error("[CONFIRM] Account not secured:", data.user.id, error.code);
+			}
 			await supabase.auth.signOut({ scope: "local" });
 			redirect("/auth/error");
 		}
 		redirect("/auth/reset");
 	}
 
-	const choosesPassword = parsed.data.type === "recovery" || data.user.app_metadata.needs_password;
-	redirect(choosesPassword ? "/auth/reset" : "/dashboard");
-}
-
-/** Supabase sets both times in one go when an address is confirmed by opening a link. */
-function isFirstConfirmation({ email_confirmed_at, last_sign_in_at }: User) {
-	if (!email_confirmed_at || !last_sign_in_at) return true;
-	return Math.abs(Date.parse(last_sign_in_at) - Date.parse(email_confirmed_at)) < 5000;
+	redirect(parsed.data.type === "recovery" ? "/auth/reset" : "/dashboard");
 }
 
 /**
- * Sets a password with the admin key, for an account whose owner hasn't chosen one yet. Supabase
- * would otherwise email a new user that their password was changed. `needs_password` marks such an
- * account until the owner has chosen. Only the server can write app_metadata.
+ * Moves an account to another address, once the links sent to the old and the new one are both used.
+ * Signs nobody in: the last link can be the one to the old address, which proves nothing about the
+ * new one. This client has no cookies, so whoever is signed in here stays signed in.
  */
-async function setFirstPassword(
-	supabase: SupabaseClient,
-	user: User,
-	password: string,
-	needsPassword: boolean
-) {
-	const { error } = await createAdminClient().auth.admin.updateUserById(user.id, {
-		password,
-		app_metadata: { needs_password: needsPassword || null },
-	});
-	if (error) return error;
+async function confirmNewAddress(link: EmailLink) {
+	const { auth } = createAdminClient();
+	const { error } = await auth.verifyOtp(link);
+	if (error) {
+		console.error("[CONFIRM] Could not verify link:", error.code, error.message);
+		redirect("/auth/error?reason=invalid_link");
+	}
+	await auth.signOut({ scope: "local" });
+	redirect("/auth/email-confirmed");
+}
 
-	// That ended every session of this user, including the one from the link they just opened.
+/** Nobody knows this one. The end satisfies projects that require certain characters. */
+function randomPassword() {
+	return `${randomUUID()}-Aa1`;
+}
+
+/**
+ * Whether someone who can read email at this address has chosen the password, on /auth/reset. The mark
+ * is the address, so it stops counting when the account moves to another one. It is false while the
+ * account has a random password, and missing on accounts made outside this app. Knowing the current
+ * password proves nothing here. Only the server can write app_metadata.
+ */
+function hasOwnPassword(user: User) {
+	return !!user.email && user.app_metadata.password_chosen_for === user.email;
+}
+
+/** A link in an email lets its owner choose a password without the current one, for this long. */
+const LINK_MINUTES = 15;
+
+/**
+ * With a random password, signing in with a password counts too: only the server knew that one, and
+ * confirmEmail() used it right after the link was opened.
+ */
+async function openedLinkRecently(supabase: SupabaseClient, hasRandomPassword: boolean) {
+	const methods = hasRandomPassword ? ["otp", "password"] : ["otp"];
+	const { data } = await supabase.auth.getClaims();
+	return (data?.claims.amr ?? []).some(
+		(entry) =>
+			typeof entry !== "string" &&
+			methods.includes(entry.method) &&
+			Date.now() / 1000 - entry.timestamp < LINK_MINUTES * 60
+	);
+}
+
+/**
+ * Setting a password with the admin key ends every session, including this one. And a session that
+ * came from a link could change the password again, which one from a password can't.
+ */
+async function signInAgain(supabase: SupabaseClient, user: User, password: string) {
 	return (await supabase.auth.signInWithPassword({ email: user.email ?? "", password })).error;
 }
 
 export async function resetPassword(_state: FormState, formData: FormData): Promise<FormState> {
 	const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
 	if (!parsed.success) return invalid(parsed.error, formData);
-
-	// The link in the email signs the user in. Without that session there is no password to change.
-	// With a session from a normal sign-in, Supabase asks for the current password and refuses.
-	const supabase = await createClient();
-	const { data } = await supabase.auth.getUser();
-	if (!data.user) return fail("This link has expired. Request a new one.", formData);
-
 	const { password } = parsed.data;
-	const error = data.user.app_metadata.needs_password
-		? await setFirstPassword(supabase, data.user, password, false)
-		: (await supabase.auth.updateUser({ password })).error;
-	if (error) return fail(error.message, formData);
 
+	const supabase = await createClient();
+	const {
+		data: { user },
+	} = await supabase.auth.getUser();
+	const hasRandomPassword = user?.app_metadata.password_chosen_for === false;
+	// Without the time limit, someone at an unlocked computer could change the password hours later.
+	if (!user || !(await openedLinkRecently(supabase, hasRandomPassword))) {
+		return fail("This link has expired. Request a new one.", formData);
+	}
+
+	// With the admin key Supabase doesn't email a new user that their password was changed.
+	const { error } = hasRandomPassword
+		? await createAdminClient().auth.admin.updateUserById(user.id, {
+				password,
+				app_metadata: { password_chosen_for: user.email },
+			})
+		: await supabase.auth.updateUser({ password });
+	if (error) return fail(error.message, formData, "password");
+
+	if (await signInAgain(supabase, user, password)) {
+		await supabase.auth.signOut({ scope: "local" });
+		redirect("/login");
+	}
+	// Supabase keeps the session from the link, and a copy of it could still change the password.
+	const { error: othersError } = await supabase.auth.signOut({ scope: "others" });
+	if (othersError) {
+		console.error("[PASSWORD_RESET] Could not end other sessions:", othersError.message);
+	}
 	redirect("/dashboard");
 }

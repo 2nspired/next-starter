@@ -5,9 +5,8 @@ export type ActionResult = { error?: string };
 export type FormState = ActionResult & {
 	/** The name of the field the error is about, if it is about one. */
 	field?: string;
-	/** Refill their fields, because React clears the form after each submit. */
-	email?: string;
-	displayName?: string;
+	/** Refills these fields, because React clears the form after each submit. Never put a password here. */
+	values?: Record<string, string>;
 	/** Shown when it worked and the visitor stays on the page. */
 	done?: string;
 };

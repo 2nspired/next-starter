@@ -36,8 +36,8 @@ Without that block, a push would set the live site's address to `localhost` and 
 
 Afterwards, look in the dashboard:
 
-- **Authentication > Emails**: "Confirm sign up", "Magic link" and "Reset password" match `supabase/templates/`. If not,
-  paste them in. The app doesn't work with Supabase's own templates. "Password changed", under the
+- **Authentication > Emails**: "Confirm sign up", "Magic link", "Reset password" and "Change email address" match
+  `supabase/templates/`. If not, paste them in. The app doesn't work with Supabase's own templates. "Password changed", under the
   security emails, is on.
 - **Authentication > Emails > SMTP Settings**: add your own email provider. Supabase's built-in one is
   for trying things out and sends very few emails per hour.

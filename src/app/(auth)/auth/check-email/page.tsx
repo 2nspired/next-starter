@@ -16,6 +16,9 @@ export default function CheckEmailPage() {
 					Back to sign in
 				</ButtonLink>
 			</div>
+			<p className="mt-4 text-center text-sm text-muted-foreground">
+				Nothing after a few minutes? Check your spam folder, or try again later.
+			</p>
 		</AuthCard>
 	);
 }

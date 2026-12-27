@@ -8,6 +8,7 @@ import {
 	parseName,
 	renameTemplate,
 	usesLocalSupabase,
+	wrongPorts,
 } from "../../scripts/setup-helpers";
 
 describe("the project's name", () => {
@@ -74,5 +75,23 @@ describe("the settings file", () => {
 		["nothing", ""],
 	])("is left alone when %s isn't on this computer", (_, text) => {
 		expect(usesLocalSupabase(text)).toBe(false);
+	});
+});
+
+describe("the ports", () => {
+	const envText = readFileSync(".env.example", "utf8");
+	const config = readFileSync("supabase/config.jsonc", "utf8");
+
+	it("are the same in .env.example and config.jsonc", () => {
+		expect(wrongPorts(envText, config)).toEqual([]);
+	});
+
+	it("give away settings that belong to another project's database", () => {
+		const moved = config.replace(/"port": \d+/g, '"port": 1');
+		expect(wrongPorts(envText, moved)).toEqual([
+			"NEXT_PUBLIC_SUPABASE_URL",
+			"DIRECT_URL",
+			"DATABASE_URL",
+		]);
 	});
 });

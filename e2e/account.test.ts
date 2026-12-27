@@ -1,4 +1,12 @@
-import { admin, createPublicClient, expect, getEmailLink, signIn, test } from "./helpers";
+import {
+	admin,
+	createPublicClient,
+	delaySubmits,
+	expect,
+	getEmailLink,
+	signIn,
+	test,
+} from "./helpers";
 
 test("change the name shown in the header", async ({ page, createUser }) => {
 	const user = await createUser();
@@ -10,6 +18,7 @@ test("change the name shown in the header", async ({ page, createUser }) => {
 	await page.getByLabel("Name", { exact: true }).fill("  Jane Doe ");
 	await page.getByRole("button", { name: "Save name" }).click();
 	await expect(page.getByText("Name saved.")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Save name" })).toBeFocused();
 	await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Jane Doe");
 	await expect(header.getByText("Jane Doe")).toBeVisible();
 
@@ -37,6 +46,8 @@ test("change the password", async ({ page, createUser }) => {
 	await signIn(page, user);
 	await page.goto("/account");
 	const current = page.getByLabel("Current password");
+	// Tells password managers which account the new password is for.
+	await expect(page.locator('input[autocomplete="username"]').first()).toHaveValue(user.email);
 	const fill = async (currentPassword: string) => {
 		await current.fill(currentPassword);
 		await page.getByLabel("New password").fill(password);
@@ -92,9 +103,24 @@ test("delete the account", async ({ page, createUser }) => {
 	await page.getByRole("button", { name: "Delete account" }).click();
 	await expect(dialog.getByText("This is not your current password.")).toBeHidden();
 
+	// Leaving the page closes the dialog too.
+	await page.goBack();
+	await expect(page).toHaveURL("/dashboard");
+	await page.goForward();
+	await expect(page).toHaveURL("/account");
+	await expect(dialog).toBeHidden();
+	await page.getByRole("button", { name: "Delete account" }).click();
+
+	// Once it has started there is no way back, so nothing may look like one.
+	await delaySubmits(page);
 	await password.fill(user.password);
 	await dialog.getByRole("button", { name: "Delete account" }).click();
-	await expect(page).toHaveURL("/login");
+	await expect(dialog.getByRole("button", { name: "Deleting…" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+	await page.keyboard.press("Escape");
+	await expect(dialog).toBeVisible();
+	await expect(page).toHaveURL("/auth/deleted");
+	await expect(page.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
 
 	const { error } = await createPublicClient().auth.signInWithPassword(user);
 	expect(error?.code).toBe("invalid_credentials");

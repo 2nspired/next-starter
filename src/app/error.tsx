@@ -4,7 +4,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
 	const digest = error instanceof Error && "digest" in error ? String(error.digest) : null;
 
 	return (
-		<div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+		<main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
 			<h1 className="text-2xl font-bold">Something went wrong</h1>
 			<p className="text-muted-foreground">
 				An unexpected error occurred.
@@ -19,6 +19,6 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
 			>
 				Try again
 			</button>
-		</div>
+		</main>
 	);
 }

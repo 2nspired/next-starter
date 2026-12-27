@@ -9,6 +9,7 @@ import {
 	getEmailLink,
 	newCredentials,
 	openEmailLink,
+	readRefreshToken,
 	requestPasswordReset,
 	signIn,
 	signOut,
@@ -22,6 +23,8 @@ test("sign up, choose a password, use the app and sign out", async ({ page }) =>
 	await page.getByLabel("Email").fill(email);
 	await page.getByRole("button", { name: "Sign up" }).click();
 	await expect(page).toHaveURL("/auth/check-email");
+	// Supabase limits how many emails it sends, and we can't say so without revealing who has an account.
+	await expect(page.getByText("Nothing after a few minutes?")).toBeVisible();
 
 	// Not confirmed yet, so there is no way in.
 	await page.goto("/dashboard");
@@ -81,7 +84,6 @@ test("registering someone else's email first gives no access to their account", 
 
 	// Later they sign up again, and get another chance to choose one.
 	await page.context().clearCookies();
-	await page.waitForTimeout(5000);
 	await page.goto("/signup");
 	await page.getByLabel("Email").fill(attacker.email);
 	await page.getByRole("button", { name: "Sign up" }).click();
@@ -93,13 +95,43 @@ test("registering someone else's email first gives no access to their account", 
 	await deleteUserByEmail(attacker.email);
 });
 
+test("moving an account to someone else's address gives no lasting access to it", async ({
+	page,
+	createUser,
+}) => {
+	// Straight to Supabase, because the app has no form for it.
+	const attacker = await createUser();
+	const { email: victim } = newCredentials();
+	const client = createPublicClient();
+	await client.auth.signInWithPassword(attacker);
+	expect((await client.auth.updateUser({ email: victim })).error).toBeNull();
+
+	// Supabase asks at both addresses. The attacker opens theirs last.
+	for (const address of [victim, attacker.email]) {
+		await openEmailLink(page, await getEmailLink(address, "Confirm your new email address"));
+		await expect(page).toHaveURL("/auth/email-confirmed");
+	}
+	await page.goto("/dashboard");
+	await expect(page).toHaveURL("/login");
+
+	await page.goto("/signup");
+	await page.getByLabel("Email").fill(victim);
+	await page.getByRole("button", { name: "Sign up" }).click();
+	await openEmailLink(page, await getEmailLink(victim, "Your sign-in link"));
+	await expect(page).toHaveURL("/auth/reset");
+
+	const { error } = await createPublicClient().auth.signInWithPassword({
+		email: victim,
+		password: attacker.password,
+	});
+	expect(error?.code).toBe("invalid_credentials");
+});
+
 test("signing up with a known address does not reveal the account", async ({
 	page,
 	createUser,
 }) => {
 	const user = await createUser();
-	// An address confirmed seconds ago counts as new, see isFirstConfirmation() in actions.ts.
-	await page.waitForTimeout(5000);
 	await page.goto("/signup");
 	await page.getByLabel("Email").fill(user.email);
 	await page.getByRole("button", { name: "Sign up" }).click();
@@ -130,7 +162,7 @@ test("opening an email link does nothing until the visitor continues", async ({
 	await page.goto(link);
 	await delaySubmits(page);
 	await page.getByRole("button", { name: "Choose a new password" }).click();
-	await expect(page.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+	await expect(page.getByRole("button", { name: "One moment…" })).toBeDisabled();
 	await expect(page).toHaveURL("/auth/reset");
 });
 
@@ -189,14 +221,16 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 
 	await requestPasswordReset(page, user.email);
 
-	// An address confirmed seconds ago counts as new, and new users get no email about it.
-	await page.waitForTimeout(5000);
 	await openEmailLink(page, await getEmailLink(user.email, "Reset your password"));
 	await expect(page).toHaveURL("/auth/reset");
+	const linkSession = await readRefreshToken(page);
 	await choosePassword(page, password);
 	await expect(page).toHaveURL("/dashboard");
 
 	const client = createPublicClient();
+	// A copy of the session from the link could set yet another password.
+	const copied = await client.auth.refreshSession({ refresh_token: linkSession });
+	expect(copied.error?.code).toBe("refresh_token_not_found");
 	const old = await client.auth.signInWithPassword(user);
 	expect(old.error?.code).toBe("invalid_credentials");
 	const fresh = await client.auth.signInWithPassword({ email: user.email, password });
@@ -205,6 +239,11 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 	// Changing the password ends the other sessions.
 	const refreshed = await otherDevice.auth.refreshSession({ refresh_token: refreshToken });
 	expect(refreshed.error).not.toBeNull();
+
+	// The link is used up: from here on it takes the current password.
+	await page.goto("/auth/reset");
+	await choosePassword(page, "someone else's password");
+	await expect(page.getByText("This link has expired.")).toBeVisible();
 
 	// And the owner hears about it.
 	await getEmailLink(user.email, "Your password was changed");
@@ -218,6 +257,19 @@ test("a password can't be reset without a recovery link", async ({ page }) => {
 	await page.goto("/auth/reset");
 	await choosePassword(page, "a brand new password");
 	await expect(page.getByText("This link has expired.")).toBeVisible();
+	await page.getByRole("link", { name: "Request a new one" }).click();
+	await expect(page).toHaveURL("/auth/forgot");
+});
+
+test("a new password says what it needs, and keeps what was typed until it fits", async ({
+	page,
+}) => {
+	await page.goto("/auth/reset");
+	const password = page.getByLabel("New password");
+	await expect(password).toHaveAccessibleDescription("At least 8 characters.");
+	await choosePassword(page, "short");
+	await expect(password).toBeFocused();
+	await expect(password).toHaveValue("short");
 });
 
 test("being signed in is not enough to set a new password", async ({ page, createUser }) => {
@@ -227,7 +279,7 @@ test("being signed in is not enough to set a new password", async ({ page, creat
 	// Someone at an unlocked computer, who doesn't know the current password.
 	await page.goto("/auth/reset");
 	await choosePassword(page, "a brand new password");
-	await expect(page.getByText("Current password required")).toBeVisible();
+	await expect(page.getByText("This link has expired.")).toBeVisible();
 
 	const { error } = await createPublicClient().auth.signInWithPassword(user);
 	expect(error).toBeNull();

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { changeName, changePassword } from "@/app/(main)/account/actions";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { AuthForm } from "@/components/auth/auth-form";
+import { newPasswordFields, PasswordOwner } from "@/components/auth/new-password";
 import { TextLink } from "@/components/text-link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,8 +24,10 @@ async function NameForm() {
 				{
 					name: "displayName",
 					label: "Name",
+					type: "text",
 					autoComplete: "name",
 					defaultValue: profile?.displayName ?? "",
+					optional: true,
 				},
 			]}
 			submitLabel="Save name"
@@ -81,14 +84,16 @@ export default function AccountPage() {
 							{
 								name: "currentPassword",
 								label: "Current password",
+								type: "password",
 								autoComplete: "current-password",
 							},
-							{ name: "password", label: "New password", autoComplete: "new-password" },
-							{ name: "confirmPassword", label: "Confirm password", autoComplete: "new-password" },
+							...newPasswordFields,
 						]}
 						submitLabel="Change password"
 						pendingLabel="Changing…"
-					/>
+					>
+						<PasswordOwner />
+					</AuthForm>
 				</CardContent>
 			</Card>
 

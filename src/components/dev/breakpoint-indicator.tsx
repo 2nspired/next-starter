@@ -1,5 +1,3 @@
-"use client";
-
 export function BreakpointIndicator() {
 	if (process.env.NODE_ENV === "production") return null;
 

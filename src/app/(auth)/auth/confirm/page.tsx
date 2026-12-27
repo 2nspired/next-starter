@@ -6,9 +6,16 @@ import { confirmEmail } from "@/app/(auth)/auth/actions";
 import { AuthCard } from "@/components/auth/auth-card";
 import { SubmitButton } from "@/components/submit-button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { emailLinkSchema } from "@/lib/schemas/auth-schemas";
+import { type EmailLink, emailLinkSchema } from "@/lib/schemas/auth-schemas";
 
 export const metadata: Metadata = { title: "Almost there" };
+
+const labels: Record<EmailLink["type"], string> = {
+	email: "Sign in",
+	invite: "Sign in",
+	recovery: "Choose a new password",
+	email_change: "Confirm address",
+};
 
 async function ConfirmForm({ searchParams }: Pick<PageProps<"/auth/confirm">, "searchParams">) {
 	const link = emailLinkSchema.safeParse(await searchParams);
@@ -18,9 +25,7 @@ async function ConfirmForm({ searchParams }: Pick<PageProps<"/auth/confirm">, "s
 		<form action={confirmEmail}>
 			<input type="hidden" name="token_hash" value={link.data.token_hash} />
 			<input type="hidden" name="type" value={link.data.type} />
-			<SubmitButton pendingLabel="Signing in…">
-				{link.data.type === "recovery" ? "Choose a new password" : "Sign in"}
-			</SubmitButton>
+			<SubmitButton pendingLabel="One moment…">{labels[link.data.type]}</SubmitButton>
 		</form>
 	);
 }

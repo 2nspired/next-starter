@@ -153,6 +153,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, aut
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated`,
 					},
 					{
+						// Postgres lets everyone call a new function, and a revoke for one schema can't undo that.
+						description: "keep new functions private until a migration grants access",
+						sql: "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM public",
+					},
+					{
 						description: "drop the grants Supabase may have added by itself",
 						sql: "REVOKE ALL ON public.user_profile, public.item FROM anon, authenticated",
 					},
@@ -180,6 +185,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, aut
   AND has_table_privilege('service_role', t, 'DELETE')
 ) FROM unnest(ARRAY['public.item', 'public.user_profile']) AS t`,
 					},
+					{
+						description: "new functions are private",
+						sql: `SELECT EXISTS (
+  SELECT 1 FROM pg_default_acl
+  WHERE defaclrole = current_user::regrole AND defaclnamespace = 0 AND defaclobjtype = 'f'
+  AND NOT EXISTS (SELECT 1 FROM aclexplode(defaclacl) WHERE grantee = 0)
+)`,
+					},
 				],
 			}),
 
@@ -188,7 +201,13 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, aut
 				label: "Keep user_profile in step with auth.users",
 				operationClass: "additive",
 				target: { id: "postgres" },
-				precheck: [],
+				precheck: [
+					{
+						// Phone and anonymous users have none. Make email optional in the contract to keep them.
+						description: "every existing user has an email address",
+						sql: "SELECT NOT EXISTS (SELECT 1 FROM auth.users WHERE email IS NULL)",
+					},
+				],
 				execute: [
 					{
 						description: "create trigger function",
@@ -212,11 +231,21 @@ $$`,
 AFTER INSERT OR UPDATE OF email ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.sync_user_profile()`,
 					},
+					{
+						description: "create the profiles of users who were here first",
+						sql: `INSERT INTO public.user_profile (id, email)
+SELECT id, email FROM auth.users
+ON CONFLICT (id) DO NOTHING`,
+					},
 				],
 				postcheck: [
 					{
 						description: "trigger exists",
 						sql: `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'on_auth_user_changed' AND tgrelid = 'auth.users'::regclass)`,
+					},
+					{
+						description: "every user has a profile",
+						sql: "SELECT NOT EXISTS (SELECT id FROM auth.users EXCEPT SELECT id FROM public.user_profile)",
 					},
 				],
 			}),
