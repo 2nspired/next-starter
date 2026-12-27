@@ -12,7 +12,7 @@ function createDb() {
 	return postgres({
 		contract: contractFromJson<Contract>(contractJson),
 		// Without a URL the client still loads and only queries fail, so the app boots before setup.
-		...(env.DATABASE_URL ? { url: env.DATABASE_URL } : {}),
+		url: env.DATABASE_URL,
 		// Vercel runs many copies of the app, and each one keeps its connections. Supabase advises one
 		// per copy there, and more only when queries are seen waiting for each other.
 		poolOptions: { max: process.env.VERCEL ? 1 : 10 },

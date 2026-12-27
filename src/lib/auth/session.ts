@@ -48,9 +48,7 @@ export async function requireUser(): Promise<SessionUser> {
 export async function getCurrentUser(): Promise<CurrentUser> {
 	"use cache: private";
 
-	const user = await getSessionUser();
-	if (!user) redirect("/login");
-
+	const user = await requireUser();
 	const profile = await userService.getUserProfile(user.id);
 	if (!profile) redirect("/login");
 

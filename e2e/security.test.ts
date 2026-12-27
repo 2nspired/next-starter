@@ -24,8 +24,8 @@ test.describe("signed out", () => {
 		const forged = `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
 		const headers = { cookie: `${cookie?.name}=${forged}` };
 
-		const page_ = await request.get("/dashboard", { headers, maxRedirects: 0 });
-		expect(page_.headers().location).toBe("/login");
+		const response = await request.get("/dashboard", { headers, maxRedirects: 0 });
+		expect(response.headers().location).toBe("/login");
 		expect((await request.get("/api/trpc/item.list", { headers })).status()).toBe(401);
 	});
 });

@@ -79,7 +79,7 @@ change the schema through the Supabase dashboard or the Supabase MCP server.
 **UI**
 
 - Add components with `npx shadcn@latest add <name>`. They use Base UI, so it is `render`, not `asChild`.
-- Use `ButtonLink` for links that look like buttons.
+- Use `ButtonLink` for links that look like buttons, and `TextLink` for links in a sentence.
 
 More background: [docs/architecture.md](docs/architecture.md). Going live:
 [docs/deployment.md](docs/deployment.md).

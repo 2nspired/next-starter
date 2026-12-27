@@ -8,7 +8,9 @@ import {
 	getEmailLink,
 	newCredentials,
 	openEmailLink,
+	requestPasswordReset,
 	signIn,
+	signOut,
 	test,
 } from "./helpers";
 
@@ -42,14 +44,12 @@ test("sign up, choose a password, use the app and sign out", async ({ page }) =>
 	await page.getByRole("button", { name: 'Delete "Buy milk"' }).click();
 	await expect(page.getByText("No items yet")).toBeVisible();
 
-	await page.getByRole("button", { name: "Log out" }).click();
-	await expect(page).toHaveURL("/login");
+	await signOut(page);
 	await page.goto("/dashboard");
 	await expect(page).toHaveURL("/login");
 
 	await signIn(page, { email, password });
-	await page.getByRole("button", { name: "Log out" }).click();
-	await expect(page).toHaveURL("/login");
+	await signOut(page);
 
 	// The confirmation link works once.
 	await openEmailLink(page, link);
@@ -104,10 +104,7 @@ test("opening an email link does nothing until the visitor continues", async ({
 	createUser,
 }) => {
 	const user = await createUser();
-	await page.goto("/auth/forgot");
-	await page.getByLabel("Email").fill(user.email);
-	await page.getByRole("button", { name: "Send reset link" }).click();
-	await expect(page).toHaveURL("/auth/check-email");
+	await requestPasswordReset(page, user.email);
 
 	// Email scanners open links too, and someone could send you a link to their own account.
 	const link = await getEmailLink(user.email, "Reset your password");
@@ -175,10 +172,7 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 	const refreshToken = before.session?.refresh_token ?? "";
 	expect(refreshToken).not.toBe("");
 
-	await page.goto("/auth/forgot");
-	await page.getByLabel("Email").fill(user.email);
-	await page.getByRole("button", { name: "Send reset link" }).click();
-	await expect(page).toHaveURL("/auth/check-email");
+	await requestPasswordReset(page, user.email);
 
 	await openEmailLink(page, await getEmailLink(user.email, "Reset your password"));
 	await expect(page).toHaveURL("/auth/reset");
@@ -197,10 +191,7 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 });
 
 test("asking for a reset does not reveal whether an account exists", async ({ page }) => {
-	await page.goto("/auth/forgot");
-	await page.getByLabel("Email").fill(newCredentials().email);
-	await page.getByRole("button", { name: "Send reset link" }).click();
-	await expect(page).toHaveURL("/auth/check-email");
+	await requestPasswordReset(page, newCredentials().email);
 });
 
 test("a password can't be reset without a recovery link", async ({ page }) => {
@@ -228,8 +219,7 @@ test("signing out ends this session only", async ({ page, createUser }) => {
 	await otherDevice.auth.signInWithPassword(user);
 
 	await signIn(page, user);
-	await page.getByRole("button", { name: "Log out" }).click();
-	await expect(page).toHaveURL("/login");
+	await signOut(page);
 
 	expect((await otherDevice.auth.refreshSession()).error).toBeNull();
 });
@@ -252,8 +242,7 @@ test("the forms work before JavaScript loads", async ({ browser, createUser }) =
 		expect(data).toEqual([{ title: "Added without JavaScript" }]);
 	}).toPass({ timeout: 5000 });
 
-	await page.getByRole("button", { name: "Log out" }).click();
-	await expect(page).toHaveURL("/login");
+	await signOut(page);
 	await page.goto("/dashboard");
 	await expect(page).toHaveURL("/login");
 	await context.close();
@@ -269,8 +258,7 @@ test("the next user on the same browser never sees the previous user's data", as
 	await page.getByLabel("Item title").fill("First user's secret");
 	await page.getByRole("button", { name: "Add" }).click();
 	await expect(page.getByRole("main").getByText("First user's secret")).toBeVisible();
-	await page.getByRole("button", { name: "Log out" }).click();
-	await expect(page).toHaveURL("/login");
+	await signOut(page);
 
 	// Not with the back button either.
 	await page.goBack();

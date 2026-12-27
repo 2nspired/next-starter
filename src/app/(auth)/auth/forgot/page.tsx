@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { requestPasswordReset } from "@/app/(auth)/auth/actions";
 import { AuthCard } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
+import { TextLink } from "@/components/text-link";
 
 export const metadata: Metadata = { title: "Forgot password" };
 
@@ -17,9 +17,7 @@ export default function ForgotPasswordPage() {
 				pendingLabel="Sending…"
 			/>
 			<p className="mt-4 text-center text-sm text-muted-foreground">
-				<Link href="/login" className="underline underline-offset-4 hover:text-primary">
-					Back to sign in
-				</Link>
+				<TextLink href="/login">Back to sign in</TextLink>
 			</p>
 		</AuthCard>
 	);

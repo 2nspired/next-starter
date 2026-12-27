@@ -89,9 +89,15 @@ export async function confirmEmail(formData: FormData) {
 	if (isFirstConfirmation(data.user)) {
 		// Anyone can register any address straight through Supabase, with a password they know. Now
 		// that the real owner is here, make sure that password stops working.
-		const { error } = await supabase.auth.updateUser({ password: `${randomUUID()}-Aa1` });
-		if (error) {
-			console.error("[CONFIRM] Could not secure account:", error.code, error.message);
+		const { error: passwordError } = await supabase.auth.updateUser({
+			password: `${randomUUID()}-Aa1`,
+		});
+		if (passwordError) {
+			console.error(
+				"[CONFIRM] Could not secure account:",
+				passwordError.code,
+				passwordError.message
+			);
 			await supabase.auth.signOut({ scope: "local" });
 			redirect("/auth/error");
 		}

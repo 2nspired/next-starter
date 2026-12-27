@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { signup } from "@/app/(auth)/auth/actions";
 import { AuthCard } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
+import { TextLink } from "@/components/text-link";
 
 export const metadata: Metadata = { title: "Sign up" };
 
@@ -17,10 +17,7 @@ export default function SignupPage() {
 				pendingLabel="Sending…"
 			/>
 			<p className="mt-4 text-center text-sm text-muted-foreground">
-				Already have an account?{" "}
-				<Link href="/login" className="underline underline-offset-4 hover:text-primary">
-					Sign in
-				</Link>
+				Already have an account? <TextLink href="/login">Sign in</TextLink>
 			</p>
 		</AuthCard>
 	);

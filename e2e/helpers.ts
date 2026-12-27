@@ -56,6 +56,19 @@ export async function signIn(page: Page, user: { email: string; password: string
 	await expect(page.getByText(user.email)).toBeVisible();
 }
 
+export async function signOut(page: Page) {
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+}
+
+/** Ends on the same page for every address, so it doesn't reveal who has an account. */
+export async function requestPasswordReset(page: Page, email: string) {
+	await page.goto("/auth/forgot");
+	await page.getByLabel("Email").fill(email);
+	await page.getByRole("button", { name: "Send reset link" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+}
+
 /** Waits for the newest email to `address` with this subject and returns the link in it. */
 export async function getEmailLink(address: string, subject: string) {
 	const query = encodeURIComponent(`to:"${address}" subject:"${subject}"`);
