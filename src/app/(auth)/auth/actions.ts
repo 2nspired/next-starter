@@ -1,121 +1,131 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
+import type { User } from "@supabase/supabase-js";
+import { redirect } from "next/navigation";
+import type { z } from "zod";
 
-import type { LoginInput, ResetPasswordInput, SignupInput } from "@/lib/schemas/auth-schemas";
-import { loginSchema, resetPasswordSchema, signupSchema } from "@/lib/schemas/auth-schemas";
-import type { ActionResult } from "@/types/action-result";
-import { supabaseServerClient } from "@/utilities/supabase/server";
+import { getSessionUser } from "@/lib/auth/session";
+import {
+	emailLinkSchema,
+	emailOnlySchema,
+	loginSchema,
+	resetPasswordSchema,
+} from "@/lib/schemas/auth-schemas";
+import { createClient } from "@/lib/supabase/server";
+import type { FormState } from "@/types/action-result";
 
-export async function login(credentials: LoginInput): Promise<ActionResult> {
-	try {
-		const supabase = await supabaseServerClient();
-
-		const validated = loginSchema.safeParse(credentials);
-		if (!validated.success) {
-			return {
-				success: false,
-				error: validated.error.issues[0]?.message ?? "Invalid credentials",
-			};
-		}
-
-		const { email, password } = validated.data;
-
-		const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-		if (error) {
-			return { success: false, error: error.message, code: error.code };
-		}
-
-		revalidatePath("/", "layout");
-		return { success: true, message: "Login successful." };
-	} catch (error) {
-		console.error("[LOGIN] Unexpected error:", error);
-		return { success: false, error: "An unexpected error occurred. Please try again." };
-	}
+function fail(error: string, formData: FormData, field?: string): FormState {
+	return { error, field, email: String(formData.get("email") ?? "") };
 }
 
-export async function signup(credentials: SignupInput): Promise<ActionResult> {
-	try {
-		const supabase = await supabaseServerClient();
-
-		const validated = signupSchema.safeParse(credentials);
-		if (!validated.success) {
-			return {
-				success: false,
-				error: validated.error.issues[0]?.message ?? "Invalid credentials",
-			};
-		}
-
-		const { email, password } = validated.data;
-
-		const { data, error } = await supabase.auth.signUp({
-			email,
-			password,
-			options: {
-				emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`,
-			},
-		});
-
-		if (error) {
-			return { success: false, error: error.message };
-		}
-
-		if (!data.user) {
-			return { success: false, error: "User not created. Please try again." };
-		}
-
-		revalidatePath("/", "layout");
-		return { success: true, message: "Check your email to confirm your account." };
-	} catch (error) {
-		console.error("[SIGNUP] Unexpected error:", error);
-		return { success: false, error: "An unexpected error occurred. Please try again." };
-	}
+function invalid({ issues: [issue] }: z.ZodError, formData: FormData) {
+	const field = issue?.path[0]?.toString();
+	return fail(issue?.message ?? "Check the form and try again.", formData, field);
 }
 
-export async function sendPasswordResetEmail(email: string): Promise<ActionResult> {
-	try {
-		const supabase = await supabaseServerClient();
+export async function login(_state: FormState, formData: FormData): Promise<FormState> {
+	const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) return invalid(parsed.error, formData);
 
-		const { error } = await supabase.auth.resetPasswordForEmail(email, {
-			redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm?type=recovery`,
-		});
-
-		if (error) {
-			return { success: false, error: error.message };
-		}
-
-		return { success: true, message: "Password reset email sent." };
-	} catch (error) {
-		console.error("[RESET_PASSWORD_EMAIL] Unexpected error:", error);
-		return { success: false, error: "Failed to send reset email. Please try again." };
+	const supabase = await createClient();
+	const { error } = await supabase.auth.signInWithPassword(parsed.data);
+	if (error) {
+		// Could be the email too, but that one is still filled in and the password has to be typed again.
+		const field = error.code === "invalid_credentials" ? "password" : undefined;
+		return fail(error.message, formData, field);
 	}
+
+	redirect("/dashboard");
 }
 
-export async function resetPassword(credentials: ResetPasswordInput): Promise<ActionResult> {
-	try {
-		const supabase = await supabaseServerClient();
+/**
+ * Asks for an email address only. The password comes after the link in the email is opened: a
+ * password chosen before that could belong to someone who registered an address that isn't theirs.
+ */
+export async function signup(_state: FormState, formData: FormData): Promise<FormState> {
+	const parsed = emailOnlySchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) return invalid(parsed.error, formData);
 
-		const validated = resetPasswordSchema.safeParse(credentials);
-		if (!validated.success) {
-			return {
-				success: false,
-				error: validated.error.issues[0]?.message ?? "Invalid password format.",
-			};
-		}
-
-		const { error } = await supabase.auth.updateUser({
-			password: validated.data.password,
-		});
-
-		if (error) {
-			return { success: false, error: error.message };
-		}
-
-		revalidatePath("/", "layout");
-		return { success: true, message: "Password reset successfully." };
-	} catch (error) {
-		console.error("[RESET_PASSWORD] Unexpected error:", error);
-		return { success: false, error: "Failed to reset password. Please try again." };
+	// Creates the account, or sends a sign-in link when there is one. The answer is the same either
+	// way, so this form can't be used to find out who has an account.
+	const supabase = await createClient();
+	const { error } = await supabase.auth.signInWithOtp({ email: parsed.data.email });
+	if (error) {
+		console.error("[SIGN_UP] Could not send email:", error.code, error.message);
+		return fail("We could not send the email. Try again in a minute.", formData);
 	}
+
+	redirect("/auth/check-email");
+}
+
+export async function requestPasswordReset(
+	_state: FormState,
+	formData: FormData
+): Promise<FormState> {
+	const parsed = emailOnlySchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) return invalid(parsed.error, formData);
+
+	const supabase = await createClient();
+	const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email);
+	// Only a known address can fail here, so showing the error would reveal the account.
+	if (error) console.error("[PASSWORD_RESET] Could not send email:", error.code, error.message);
+
+	redirect("/auth/check-email");
+}
+
+/** Runs when the visitor continues on /auth/confirm. Signs them in with the link from the email. */
+export async function confirmEmail(formData: FormData) {
+	const parsed = emailLinkSchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) redirect("/auth/error?reason=invalid_link");
+
+	const supabase = await createClient();
+	const { data, error } = await supabase.auth.verifyOtp(parsed.data);
+	if (error || !data.user) {
+		console.error("[CONFIRM] Could not verify link:", error?.code, error?.message);
+		redirect("/auth/error?reason=invalid_link");
+	}
+
+	if (isFirstConfirmation(data.user)) {
+		// Anyone can register any address straight through Supabase, with a password they know. Now
+		// that the real owner is here, make sure that password stops working.
+		const { error: passwordError } = await supabase.auth.updateUser({
+			password: `${randomUUID()}-Aa1`,
+		});
+		if (passwordError) {
+			console.error(
+				"[CONFIRM] Could not secure account:",
+				passwordError.code,
+				passwordError.message
+			);
+			await supabase.auth.signOut({ scope: "local" });
+			redirect("/auth/error");
+		}
+		redirect("/auth/reset");
+	}
+
+	redirect(parsed.data.type === "recovery" ? "/auth/reset" : "/dashboard");
+}
+
+/** Supabase sets both times in one go when an address is confirmed by opening a link. */
+function isFirstConfirmation({ email_confirmed_at, last_sign_in_at }: User) {
+	if (!email_confirmed_at || !last_sign_in_at) return true;
+	return Math.abs(Date.parse(last_sign_in_at) - Date.parse(email_confirmed_at)) < 5000;
+}
+
+export async function resetPassword(_state: FormState, formData: FormData): Promise<FormState> {
+	const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
+	if (!parsed.success) return invalid(parsed.error, formData);
+
+	// The link in the email signs the user in. Without that session there is no password to change.
+	// With a session from a normal sign-in, Supabase asks for the current password and refuses.
+	if (!(await getSessionUser())) {
+		return fail("This link has expired. Request a new one.", formData);
+	}
+
+	const supabase = await createClient();
+	const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+	if (error) return fail(error.message, formData);
+
+	redirect("/dashboard");
 }

@@ -1,105 +1,79 @@
-// Tests for itemService — demonstrates mocking Prisma.
+// Tests for itemService — demonstrates mocking the database.
 //
-// Why mock Prisma?
-// Unit tests should be fast and not require a database connection.
-// We mock `@/server/db` so that `db.item.findMany()` etc. return fake data
-// instead of hitting a real database.
+// Unit tests should be fast and not require a database connection, so we replace
+// `@/prisma/db` with a fake. The real queries are covered by the tests in e2e/.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Step 1: Mock the database module.
-// vi.mock() replaces the real module with a fake one.
-// Any code that imports `@/server/db` will get this mock instead.
-vi.mock("@/server/db", () => ({
-	db: {
-		item: {
-			findMany: vi.fn(),
-			findFirst: vi.fn(),
-			create: vi.fn(),
-			update: vi.fn(),
-			delete: vi.fn(),
-		},
-	},
+// Step 1: Build the fake. Prisma queries are chains, so where() and orderBy() return the fake
+// itself and the last call in the chain returns the data.
+const item = vi.hoisted(() => ({
+	where: vi.fn(),
+	orderBy: vi.fn(),
+	all: vi.fn(),
+	first: vi.fn(),
+	create: vi.fn(),
+	updateFirst: vi.fn(),
+	deleteFirst: vi.fn(),
 }));
 
-// Step 2: Import after mocking.
-// The import now gets the mocked version of `db`.
-import { db } from "@/server/db";
+// Step 2: Any code that imports `@/prisma/db` now gets the fake.
+vi.mock("@/prisma/db", () => ({ db: { orm: { public: { Item: item } } } }));
+
 import { itemService } from "@/server/services/item-service";
 
-// Step 3: Type the mocks so we can call `.mockResolvedValue()` etc.
-const mockDb = db as unknown as {
-	item: {
-		findMany: ReturnType<typeof vi.fn>;
-		findFirst: ReturnType<typeof vi.fn>;
-		create: ReturnType<typeof vi.fn>;
-		update: ReturnType<typeof vi.fn>;
-		delete: ReturnType<typeof vi.fn>;
-	};
-};
+const USER = "user-1";
+const fakeItem = { id: "1", userId: USER, title: "Test item", completed: false };
 
 describe("itemService", () => {
-	// Reset all mocks before each test so tests don't affect each other
 	beforeEach(() => {
-		vi.clearAllMocks();
+		vi.resetAllMocks();
+		item.where.mockReturnValue(item);
+		item.orderBy.mockReturnValue(item);
+		// Failures are logged on purpose, keep them out of the test output.
+		vi.spyOn(console, "error").mockImplementation(() => {});
 	});
 
-	describe("list", () => {
-		it("returns items for a user", async () => {
-			const fakeItems = [{ id: "1", userId: "user-1", title: "Test Item", completed: false }];
-			mockDb.item.findMany.mockResolvedValue(fakeItems);
+	it("lists only the user's items", async () => {
+		item.all.mockResolvedValue([fakeItem]);
 
-			const result = await itemService.list("user-1");
+		expect(await itemService.list(USER)).toEqual({ success: true, data: [fakeItem] });
+		expect(item.where).toHaveBeenCalledWith({ userId: USER });
+	});
 
-			// Verify the service returns a successful result with the data
-			expect(result.success).toBe(true);
-			if (result.success) {
-				expect(result.data).toEqual(fakeItems);
-			}
+	it("hides database errors from the caller", async () => {
+		item.all.mockRejectedValue(new Error("password authentication failed"));
 
-			// Verify Prisma was called with the right arguments
-			expect(mockDb.item.findMany).toHaveBeenCalledWith({
-				where: { userId: "user-1" },
-				orderBy: { createdAt: "desc" },
-			});
-		});
-
-		it("returns error on database failure", async () => {
-			mockDb.item.findMany.mockRejectedValue(new Error("DB connection lost"));
-
-			const result = await itemService.list("user-1");
-
-			expect(result.success).toBe(false);
-			if (!result.success) {
-				expect(result.error.code).toBe("LIST_FAILED");
-			}
+		expect(await itemService.list(USER)).toEqual({
+			success: false,
+			error: { code: "LIST_FAILED", message: "Failed to fetch items." },
 		});
 	});
 
-	describe("create", () => {
-		it("creates an item", async () => {
-			const fakeItem = { id: "1", userId: "user-1", title: "New Item", completed: false };
-			mockDb.item.create.mockResolvedValue(fakeItem);
+	it("creates an item for the user, whatever the input says", async () => {
+		item.create.mockResolvedValue(fakeItem);
+		const input = { title: "Test item", userId: "someone-else" };
 
-			const result = await itemService.create("user-1", { title: "New Item" });
-
-			expect(result.success).toBe(true);
-			if (result.success) {
-				expect(result.data.title).toBe("New Item");
-			}
-		});
+		expect(await itemService.create(USER, input)).toEqual({ success: true, data: fakeItem });
+		expect(item.create).toHaveBeenCalledWith({ title: "Test item", userId: USER });
 	});
 
-	describe("delete", () => {
-		it("returns NOT_FOUND when item does not exist", async () => {
-			mockDb.item.findFirst.mockResolvedValue(null);
+	it("saves only the fields it was given", async () => {
+		item.updateFirst.mockResolvedValue(fakeItem);
 
-			const result = await itemService.delete("user-1", "nonexistent-id");
+		await itemService.update(USER, "1", { completed: true });
+		expect(item.updateFirst).toHaveBeenCalledWith({ completed: true });
+	});
 
-			expect(result.success).toBe(false);
-			if (!result.success) {
-				expect(result.error.code).toBe("NOT_FOUND");
-			}
-		});
+	// Prisma bypasses row-level security, so a missing userId filter would expose everyone's items.
+	it.each([
+		["getById", () => itemService.getById(USER, "1"), item.first],
+		["update", () => itemService.update(USER, "1", { completed: true }), item.updateFirst],
+		["delete", () => itemService.delete(USER, "1"), item.deleteFirst],
+	])("%s is limited to the user's items", async (_name, call, lastStep) => {
+		lastStep.mockResolvedValue(null);
+
+		expect(await call()).toMatchObject({ success: false, error: { code: "NOT_FOUND" } });
+		expect(item.where).toHaveBeenCalledWith({ id: "1", userId: USER });
 	});
 });

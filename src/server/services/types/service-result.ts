@@ -1,5 +1,7 @@
 export type ServiceError = {
+	/** NOT_FOUND maps to a 404 in the API. Every other code maps to a 500. */
 	code: string;
+	/** Shown to users, so keep internal details out of it. */
 	message: string;
 };
 

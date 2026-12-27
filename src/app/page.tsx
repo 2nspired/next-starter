@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/button-link";
 
 export default function LandingPage() {
 	return (
@@ -12,12 +10,10 @@ export default function LandingPage() {
 				</p>
 			</div>
 			<div className="flex gap-3">
-				<Button asChild>
-					<Link href="/login">Get Started</Link>
-				</Button>
-				<Button variant="outline" asChild>
-					<Link href="/signup">Sign Up</Link>
-				</Button>
+				<ButtonLink href="/login">Get started</ButtonLink>
+				<ButtonLink href="/signup" variant="outline">
+					Sign up
+				</ButtonLink>
 			</div>
 		</div>
 	);

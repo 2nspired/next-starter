@@ -1,0 +1,63 @@
+// use prisma-8
+
+// The data contract: tables, relations and row-level security, all in one place.
+// After every change: npm run db:emit, then npm run db:plan -- --name <change>, then npm run db:migrate.
+
+capabilities {
+  // Supabase runs PostgreSQL 17.
+  +postgres17
+  +postgresDriver
+}
+
+model UserProfile {
+  // Same id as auth.users. A trigger creates the row and keeps the email up to date, see
+  // migrations/app/*_init. Before you turn on phone or anonymous sign-in, make email optional.
+  id          Uuid     @id
+  email       String
+  displayName String?  @map("display_name")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   temporal.UpdatedAt @default(now()) @map("updated_at")
+  items       Item[]
+
+  @@map("user_profile")
+  @@rls
+}
+
+model Item {
+  id          Uuid     @id @default(sql`gen_random_uuid()`)
+  userId      Uuid     @map("user_id")
+  title       String
+  description String?
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   temporal.UpdatedAt @default(now()) @map("updated_at")
+
+  owner UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("item")
+  @@rls
+}
+
+// Row-level security guards the Supabase Data API (supabase-js with the publishable key).
+// Prisma connects as the table owner and bypasses it, so services must filter by userId themselves.
+//
+// The Data API can only read. Writes go through the server, which checks the input first. To let
+// browsers write to a table directly, add a policy here and a GRANT in the migration.
+
+namespace unbound {
+  // Exists in every Supabase database.
+  role authenticated {}
+}
+
+policy_select user_profile_select_own {
+  target = UserProfile
+  roles  = [authenticated]
+  using  = sql`(select auth.uid()) = id`
+}
+
+policy_select item_select_own {
+  target = Item
+  roles  = [authenticated]
+  using  = sql`(select auth.uid()) = user_id`
+}

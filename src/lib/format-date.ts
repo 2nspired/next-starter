@@ -1,3 +1,5 @@
+// Uses the time zone of the machine it runs on. A server is usually on UTC, so around midnight it can
+// show another day than the visitor's own browser would. Add a `timeZone` if that matters.
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
 	month: "short",
 	day: "numeric",
@@ -20,6 +22,11 @@ const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
 	{ amount: Number.POSITIVE_INFINITY, name: "years" },
 ];
 
+/**
+ * For example "2 hours ago". This reads the current time, which Next.js doesn't allow while it prepares
+ * a page in advance. Call `await io()` from "next/cache" first, or `use(io())` in a Client Component,
+ * and wrap the component in <Suspense>.
+ */
 export function formatRelative(date: Date | string): string {
 	let duration = (new Date(date).getTime() - Date.now()) / 1000;
 

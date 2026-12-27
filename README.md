@@ -1,268 +1,115 @@
 # Next Starter
 
-A production-ready Next.js starter template for spinning up full-stack projects fast. Includes authentication, database, type-safe API, UI components, and an example CRUD entity demonstrating the complete flow from client to database.
+A Next.js template with sign-in, a database, a type-safe API and UI components already working
+together. It includes one small example feature, a to-do list, that shows how the pieces connect.
 
-Use this template so you skip project setup and go straight to building features.
+It is server-first: pages load their data on the server, and forms work before JavaScript arrives. tRPC
+is ready for the screens that need more.
 
-## Tech Stack
+| Part      | What it uses                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------- |
+| Framework | [Next.js 16](https://nextjs.org) with Cache Components and Partial Prefetching, React 19                       |
+| Sign-in   | [Supabase Auth](https://supabase.com/docs/guides/auth), email and password                                     |
+| Database  | [Prisma 8](https://www.prisma.io/docs) on Supabase Postgres                                                    |
+| API       | [tRPC 11](https://trpc.io) with [TanStack Query 5](https://tanstack.com/query)                                 |
+| UI        | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Base UI, dark mode            |
+| Checks    | TypeScript 7, [Biome](https://biomejs.dev), [Vitest](https://vitest.dev), [Playwright](https://playwright.dev) |
 
-| Layer | Technology |
-| --- | --- |
-| Framework | [Next.js 16](https://nextjs.org/) (App Router, Turbopack) |
-| Language | [TypeScript 5](https://www.typescriptlang.org/) |
-| Auth | [Supabase Auth](https://supabase.com/docs/guides/auth) via `@supabase/ssr` |
-| API | [tRPC v11](https://trpc.io/) with [React Query v5](https://tanstack.com/query) |
-| Database | [Prisma 7](https://www.prisma.io/) with `@prisma/adapter-pg` (Supabase Postgres) |
-| Styling | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
-| Validation | [Zod 4](https://zod.dev/) + [T3 Env](https://env.t3.gg/) |
-| Linting | [Biome](https://biomejs.dev/) |
-| Testing | [Vitest](https://vitest.dev/) + Testing Library |
-| Theme | [next-themes](https://github.com/pacocoursey/next-themes) (dark mode) |
-| Toasts | [Sonner](https://sonner.emilkowal.dev/) |
+## Get started
 
-## Getting Started
+You need [Docker](https://docs.docker.com/get-docker/) running and Node.js 26. Node 24.15 or later and
+22.22.2 or later work too. You don't need a Supabase account until you deploy.
 
-### Prerequisites
+1. Click **Use this template** on GitHub, clone your new repository, then install:
 
-- **Node.js 22+** (the repo pins the version in `.nvmrc` — run `nvm use` to match)
-- A [Supabase](https://supabase.com/) account for auth + Postgres
+   ```bash
+   npm install
+   npm run skills:sync
+   ```
 
-### 1. Create a new repo from the template
+2. Start Supabase on your computer. The first time downloads a few images.
 
-Click **"Use this template"** on GitHub, then:
+   ```bash
+   npm run supabase:start
+   ```
 
-```bash
-git clone <your-new-repo-url> my-app
-cd my-app
-npm install
-```
+3. Create your settings file, then paste in the publishable key and the secret key that the last
+   command printed. `npx supabase status` prints them again.
 
-### 2. Create a Supabase project
+   ```bash
+   cp .env.example .env.local
+   ```
 
-Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project.
+4. Create the tables and start the app:
 
-### 3. Configure environment variables
+   ```bash
+   npm run db:migrate
+   npm run dev
+   ```
 
-```bash
-cp .env.example .env
-```
+Open http://localhost:3000 and sign up with any address. The email doesn't leave your computer: open it
+at http://127.0.0.1:54324 and follow the link to choose a password.
 
-Fill in the values from your Supabase project dashboard:
+### Make it yours
 
-| Variable | Where to find it |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Settings → API → Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Settings → API → `anon` public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Settings → API → `service_role` key |
-| `DATABASE_URL` | Settings → Database → Connection string (Transaction mode, port **6543**) |
-| `DIRECT_URL` | Settings → Database → Connection string (Direct, port **5432**) |
+- Change `name` in `package.json` and `project_id` in `supabase/config.jsonc`. Two projects with the
+  same `project_id` share one local database.
+- Replace "Next Starter" in `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/(main)/layout.tsx` and
+  `AGENTS.md`.
+- Build your first feature by copying `item`, the example. When you no longer need it, delete it.
 
-**Why two database URLs?**
-- `DATABASE_URL` uses the **connection pooler** (port 6543) — used at runtime by `@prisma/adapter-pg`.
-- `DIRECT_URL` uses a **direct connection** (port 5432) — used only for migrations (`prisma migrate`).
+Running several projects at once? Give each its own ports in `supabase/config.jsonc` and `.env.local`.
 
-> **Important:** Env vars are validated against `src/env.ts`. Validation is **skipped in development**, so `npm run dev` boots even with a half-filled `.env` — but `npm run build` **requires every variable** and will fail without them. Make sure your `.env` is complete before building or deploying. To intentionally bypass validation (e.g. a CI build step), set `SKIP_ENV_VALIDATION=1`.
+## Commands
 
-### 4. Run SQL setup scripts
+| Command                                           | What it does                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                     | Starts the app for development                                                                          |
+| `npm run build`, `npm start`                      | Builds and runs the production version                                                                  |
+| `npm run lint`, `npm run lint:fix`                | Checks code style, or fixes it                                                                          |
+| `npm run type-check`                              | Checks types                                                                                            |
+| `npm test`                                        | Runs the unit tests                                                                                     |
+| `npm run test:e2e`                                | Runs the app in a real browser against local Supabase. Run `npx playwright install chromium` once first |
+| `npm run supabase:start`, `npm run supabase:stop` | Starts or stops local Supabase                                                                          |
+| `npm run db:emit`                                 | Updates the generated types after you edit `contract.prisma`                                            |
+| `npm run db:plan -- --name <change>`              | Writes a migration for your edits                                                                       |
+| `npm run db:migrate`                              | Applies migrations                                                                                      |
+| `npm run db:verify`                               | Checks that the database matches the code                                                               |
+| `npm run db:studio`                               | Opens a database browser                                                                                |
+| `npm run skills:sync`                             | Copies Prisma's agent skills out of `node_modules`. Run it after updating Prisma                        |
 
-Open the **SQL Editor** in your Supabase dashboard and run these files in order:
+## Change the database
 
-1. **`sql/01-trigger.sql`** — Creates a trigger that inserts a `user_profile` row when a new user signs up via Supabase Auth.
-2. **`sql/02-rls-policies.sql`** — Enables Row Level Security on `user_profile` and `item` tables so users can only access their own data.
+1. Edit `src/prisma/contract.prisma`.
+2. Run `npm run db:emit`, then `npm run db:plan -- --name add-projects`.
+3. Read the new file in `migrations/app/`.
+4. Run `npm run db:migrate` and commit everything that changed.
 
-### 5. Run Prisma migrations
+**Prisma skips row-level security.** It connects as the owner of the tables, so the policies in
+`contract.prisma` don't limit it. They protect the Supabase API that browsers can reach. In your own
+server code, filter every query by the user's id, like `src/server/services/item-service.ts` does.
 
-```bash
-npx prisma migrate dev --name init
-```
+Browsers can't reach a new table until you allow it. If you want them to, add `@@rls` and a policy in
+`contract.prisma`, copy the grants step from the `init` migration into yours, and run that file with `node`.
 
-This creates the `user_profile` and `item` tables in your database.
+## Working with AI agents
 
-### 6. Start the dev server
+The template is set up for Claude Code and Codex. Other tools that read `AGENTS.md` get the project
+rules too.
 
-```bash
-npm run dev
-```
+- **`AGENTS.md`** has the project's rules and tells agents where the current docs are. Next.js
+  maintains the marked blocks at the end. `CLAUDE.md` imports the same file.
+- **MCP servers** are in `.mcp.json` for Claude Code and `.codex/config.toml` for Codex. Both tools ask
+  before they use them.
+  - `next-devtools` reads errors and routes from the running dev server.
+  - `shadcn` finds and adds components.
+  - `supabase` works on your local database only. To use a hosted project, see
+    [the deployment guide](docs/deployment.md#let-an-agent-use-the-hosted-project).
+- **Skills** are in `.agents/skills/`, with links in `.claude/skills/`. They come from Vercel, Supabase
+  and shadcn. Update them with `npx skills update`, and read the changes before you commit: agents
+  follow these files. The shadcn skill lets Claude Code run `npx shadcn@latest` without asking.
 
-Open [http://localhost:3000](http://localhost:3000).
+## More
 
-## Project Structure
-
-```
-src/
-├── app/                          # Next.js App Router
-│   ├── (auth)/                   # Auth route group (login, signup, password reset)
-│   │   ├── auth/
-│   │   │   ├── actions.ts        # Server actions (login, signup, reset)
-│   │   │   ├── confirm/route.ts  # Email confirmation handler
-│   │   │   ├── check-email/      # "Check your inbox" page
-│   │   │   ├── error/            # Auth error page
-│   │   │   ├── forgot/           # Forgot password page
-│   │   │   └── reset/            # Set new password page
-│   │   ├── login/                # Login page
-│   │   ├── signup/               # Signup page
-│   │   └── layout.tsx            # Centered auth layout
-│   ├── (main)/                   # Authenticated route group
-│   │   ├── dashboard/            # Example CRUD page
-│   │   └── layout.tsx            # Header + nav layout
-│   ├── api/trpc/[trpc]/route.ts  # tRPC HTTP handler
-│   ├── globals.css               # Tailwind + shadcn CSS variables
-│   ├── layout.tsx                # Root layout (providers)
-│   ├── error.tsx                 # Global error boundary
-│   ├── not-found.tsx             # 404 page
-│   └── page.tsx                  # Landing page
-├── components/
-│   ├── auth/                     # Auth components (provider, logout)
-│   ├── dev/                      # Dev-only components (breakpoint indicator)
-│   ├── theme/                    # Theme provider
-│   └── ui/                       # shadcn/ui components
-├── lib/
-│   ├── schemas/                  # Zod validation schemas
-│   ├── format-date.ts            # Date formatting utility
-│   ├── get-base-url.ts           # URL detection utility
-│   └── utils.ts                  # cn() class merge utility
-├── server/
-│   ├── api/
-│   │   ├── routers/              # tRPC routers (item, user)
-│   │   ├── root.ts               # App router (merges all sub-routers)
-│   │   └── trpc.ts               # tRPC init, context, procedures
-│   ├── services/
-│   │   ├── types/                # ServiceResult type
-│   │   ├── item-service.ts       # Item CRUD business logic
-│   │   └── user-service.ts       # User service
-│   └── db.ts                     # Prisma client singleton
-├── trpc/
-│   ├── query-client.ts           # React Query config
-│   ├── react.tsx                 # tRPC React client + provider
-│   └── server.ts                 # tRPC server caller + hydration
-├── types/
-│   └── action-result.ts          # ActionResult type for server actions
-├── utilities/
-│   ├── auth/server.ts            # getAuth(), getSessionUser(), getUserProfile()
-│   └── supabase/
-│       ├── admin.ts              # Supabase admin client (service_role)
-│       ├── client.ts             # Browser Supabase client
-│       ├── middleware.ts          # Session refresh middleware
-│       └── server.ts             # Server Supabase client
-├── env.ts                        # T3 env validation schema
-└── proxy.ts                      # Next.js middleware (auth session refresh)
-```
-
-## Architecture
-
-### Auth Flow
-
-```
-Browser → proxy.ts (updateSession) → Supabase Auth → cookies
-                                                    ↓
-Server Component → getAuth() → supabaseServerClient → user session
-                             → getUserProfile()     → Prisma DB
-                                                    ↓
-                  AuthProvider (React Context) → useAuth() in client components
-```
-
-1. `proxy.ts` runs on every request, refreshing the Supabase session via cookies.
-2. `getAuth()` reads the session server-side and fetches the user profile from Prisma.
-3. The `AuthProvider` passes the auth state to client components via React Context.
-
-### API Flow
-
-```
-Client Component → api.item.create.useMutation()
-                 ↓
-tRPC Client → /api/trpc → itemRouter.create
-                         ↓
-              protectedProcedure (auth check)
-                         ↓
-              itemService.create(userId, data)
-                         ↓
-              ServiceResult<Item> → success/error
-                         ↓
-              Router unwraps → TRPCError or data
-```
-
-1. Client components use `api.item.*` hooks from tRPC React Query.
-2. Requests hit the tRPC HTTP handler at `/api/trpc`.
-3. `protectedProcedure` verifies the user is authenticated.
-4. The router calls a service method which returns a `ServiceResult<T>`.
-5. The router unwraps the result — throws `TRPCError` on failure, returns data on success.
-
-### ServiceResult Pattern
-
-Every service method returns `Promise<ServiceResult<T>>`:
-
-```typescript
-type ServiceResult<T> =
-  | { success: true; data: T }
-  | { success: false; error: { code: string; message: string } };
-```
-
-This keeps error handling consistent and separates business logic (services) from API concerns (routers).
-
-## Common Tasks
-
-### Add a new entity
-
-1. **Schema**: Add model to `prisma/schema.prisma`, run `npx prisma migrate dev`
-2. **Zod schemas**: Create `src/lib/schemas/my-entity-schemas.ts`
-3. **Service**: Create `src/server/services/my-entity-service.ts` returning `ServiceResult<T>`
-4. **Router**: Create `src/server/api/routers/my-entity.ts`, add to `root.ts`
-5. **Page**: Create `src/app/(main)/my-entity/page.tsx` using `api.myEntity.*` hooks
-
-### Add a shadcn component
-
-```bash
-npx shadcn@latest add [component-name]
-```
-
-### Add a new environment variable
-
-1. Add to `.env` and `.env.example`
-2. Add validation in `src/env.ts` (server or client section)
-3. Add to `runtimeEnv` mapping
-
-### Run tests
-
-```bash
-npm test              # Run all tests once
-npx vitest            # Run in watch mode
-npx vitest --ui       # Run with UI
-```
-
-### Available Scripts
-
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Start dev server with Turbopack |
-| `npm run build` | Generate Prisma client + production build |
-| `npm run lint` | Check code with Biome |
-| `npm run lint:fix` | Auto-fix lint issues |
-| `npm run format` | Format code with Biome |
-| `npm run type-check` | Run TypeScript type checking |
-| `npm run db:generate` | Regenerate Prisma client |
-| `npm run db:push` | Push schema to database (no migration) |
-| `npm run db:migrate` | Create and run a migration |
-| `npm run db:studio` | Open Prisma Studio |
-
-## Supabase Setup
-
-### auth.users → user_profile
-
-Supabase manages authentication in the `auth` schema. When a user signs up, the `on_auth_user_created` trigger automatically creates a matching row in `public.user_profile`. This keeps your app's user data in the `public` schema where Prisma can manage it, while Supabase handles passwords, sessions, and email verification.
-
-### Row Level Security (RLS)
-
-RLS policies ensure users can only read/write their own data at the database level. Even if your application code has a bug, RLS prevents data leaks. The policies in `sql/02-rls-policies.sql` scope all operations to `auth.uid()`.
-
-## Production Checklist
-
-Things to configure per-project:
-
-- [ ] Rate limiting (e.g., `@upstash/ratelimit`)
-- [ ] Content Security Policy headers
-- [ ] Error monitoring (e.g., Sentry)
-- [ ] CI/CD pipeline
-- [ ] Email templates in Supabase dashboard
-- [ ] Custom domain and `NEXT_PUBLIC_SITE_URL`
-- [ ] Analytics (e.g., Vercel Analytics, PostHog)
-- [ ] Backup strategy for database
+- [How it works](docs/architecture.md): sign-in, data access, rendering, errors and tests.
+- [Going live](docs/deployment.md): hosted Supabase, Vercel and a checklist.
