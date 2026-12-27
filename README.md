@@ -86,6 +86,13 @@ server code, filter every query by the user's id, like `src/server/services/item
 Browsers can't reach a new table until you allow it. If you want them to, add `@@rls` and a policy in
 `contract.prisma`, copy the grants step from the `init` migration into yours, and run that file with `node`.
 
+## On GitHub
+
+Every pull request runs lint, types, unit tests and browser tests, see `.github/workflows/checks.yml`.
+To block merging while one fails, require the checks **Code** and **Browser** in the branch rules.
+
+Dependabot opens a pull request each week with new package versions. Major versions come separately.
+
 ## Working with AI agents
 
 The template is set up for Claude Code and Codex. Other tools that read `AGENTS.md` get the project
