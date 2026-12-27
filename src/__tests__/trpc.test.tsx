@@ -10,15 +10,11 @@ const mocks = vi.hoisted(() => ({
 	getSessionUser: vi.fn(),
 	list: vi.fn(),
 	create: vi.fn(),
-	getUserProfile: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getSessionUser: mocks.getSessionUser }));
 vi.mock("@/server/services/item-service", () => ({
 	itemService: { list: mocks.list, create: mocks.create },
-}));
-vi.mock("@/server/services/user-service", () => ({
-	userService: { getUserProfile: mocks.getUserProfile },
 }));
 
 import { GET, POST } from "@/app/api/trpc/[trpc]/route";
@@ -115,8 +111,8 @@ describe("errors", () => {
 		((await response.json()) as { error: { json: { message: string } } }).error.json.message;
 
 	it("logs an unexpected error and keeps its details off the network", async () => {
-		mocks.getUserProfile.mockRejectedValue(new Error(DATABASE_ERROR));
-		const response = await GET(new Request(`${url}/user.getProfile`));
+		mocks.list.mockRejectedValue(new Error(DATABASE_ERROR));
+		const response = await GET(new Request(`${url}/item.list`));
 
 		expect(response.status).toBe(500);
 		expect(await message(response)).toBe("Something went wrong. Try again.");

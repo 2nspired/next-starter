@@ -16,6 +16,9 @@
 | `migrations/`             | Database migrations, made by Prisma                                      |
 | `supabase/`               | Settings and email templates for local Supabase                          |
 
+Two of the Supabase clients are there for later, and nothing uses them yet: `client.ts` for live updates
+and file uploads from the browser, and `admin.ts` for admin tasks such as deleting a user.
+
 ## Sign-in
 
 1. `src/proxy.ts` runs before every page. It refreshes the session cookie and sends signed-out visitors

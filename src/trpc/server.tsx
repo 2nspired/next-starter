@@ -50,6 +50,3 @@ export async function Prefetch({
 	}
 	return <HydrateQueries>{children}</HydrateQueries>;
 }
-
-/** Calls procedures directly from Server Components when the result isn't needed on the client. */
-export const caller = appRouter.createCaller(createTRPCContext);
