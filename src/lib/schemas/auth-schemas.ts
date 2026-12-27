@@ -8,10 +8,12 @@ export const emailSchema = z
 	.max(250, "Email is too long.")
 	.pipe(z.email("Invalid email."));
 
-/** Rules for new passwords. Keep the minimum in step with supabase/config.jsonc and your hosted project. */
+/** Keep this in step with supabase/config.jsonc and your hosted project. */
+export const MIN_PASSWORD_LENGTH = 8;
+
 export const newPasswordSchema = z
 	.string()
-	.min(8, "Password must be at least 8 characters long.")
+	.min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`)
 	// bcrypt ignores everything after 72 bytes.
 	.refine((value) => new TextEncoder().encode(value).length <= 72, "Password is too long.");
 
@@ -29,6 +31,8 @@ export const emailLinkSchema = z.object({
 	token_hash: z.string().min(1),
 	type: z.enum(["email", "recovery", "invite", "email_change"]),
 });
+
+export type EmailLink = z.infer<typeof emailLinkSchema>;
 
 export const resetPasswordSchema = z
 	.object({ password: newPasswordSchema, confirmPassword: z.string() })

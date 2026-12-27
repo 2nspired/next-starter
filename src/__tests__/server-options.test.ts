@@ -25,7 +25,7 @@ it("tells Supabase Auth who the visitor is, so one visitor can't use up everyone
 });
 
 it("never sends the secret key with a data request, because it skips row-level security", async () => {
-	const headers = await send("/rest/v1/item", { "x-forwarded-for": "203.0.113.7" });
+	const headers = await send("/rest/v1/any_table", { "x-forwarded-for": "203.0.113.7" });
 
 	expect(headers.get("apikey")).toBe("sb_publishable_x");
 	expect(headers.has("sb-forwarded-for")).toBe(false);

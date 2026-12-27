@@ -12,11 +12,18 @@ export function SubmitButton({
 }: {
 	children: React.ReactNode;
 	pendingLabel: string;
-	variant?: "default" | "destructive";
+	variant?: React.ComponentProps<typeof Button>["variant"];
 }) {
 	const { pending } = useFormStatus();
 	return (
-		<Button type="submit" variant={variant} className="w-full" disabled={pending}>
+		// focusableWhenDisabled, or keyboard users lose their place in the page while it saves.
+		<Button
+			type="submit"
+			variant={variant}
+			className="w-full"
+			disabled={pending}
+			focusableWhenDisabled
+		>
 			{pending ? pendingLabel : children}
 		</Button>
 	);

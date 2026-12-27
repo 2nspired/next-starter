@@ -12,7 +12,7 @@ export default function SignupPage() {
 		<AuthCard title="Create an account" description="We will email you a link to choose a password">
 			<AuthForm
 				action={signup}
-				fields={[{ name: "email", label: "Email", autoComplete: "email" }]}
+				fields={[{ name: "email", label: "Email", type: "email", autoComplete: "email" }]}
 				submitLabel="Sign up"
 				pendingLabel="Sending…"
 			/>

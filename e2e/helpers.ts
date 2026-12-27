@@ -38,6 +38,8 @@ export const test = base.extend<{ createUser: () => Promise<TestUser> }>({
 			const { data, error } = await admin.auth.admin.createUser({
 				...credentials,
 				email_confirm: true,
+				// As if they had chosen it themselves, see confirmEmail() in actions.ts.
+				app_metadata: { password_chosen_for: credentials.email },
 			});
 			if (error) throw error;
 			ids.push(data.user.id);
@@ -57,7 +59,7 @@ export async function signIn(page: Page, user: { email: string; password: string
 }
 
 export async function signOut(page: Page) {
-	await page.getByRole("button", { name: "Log out" }).click();
+	await page.getByRole("button", { name: "Sign out" }).click();
 	await expect(page).toHaveURL("/login");
 }
 
@@ -95,13 +97,28 @@ export async function getEmailLink(address: string, subject: string) {
 /** Opens a link from an email. The page asks before it uses the link. */
 export async function openEmailLink(page: Page, link: string) {
 	await page.goto(link);
-	await page.getByRole("button", { name: /^(Sign in|Choose a new password)$/ }).click();
+	await page
+		.getByRole("button", { name: /^(Sign in|Choose a new password|Confirm address)$/ })
+		.click();
 }
 
 export async function choosePassword(page: Page, password: string) {
 	await page.getByLabel("New password").fill(password);
 	await page.getByLabel("Confirm password").fill(password);
 	await page.getByRole("button", { name: "Save password" }).click();
+}
+
+/** The refresh token in the session cookie, as someone with a copy of the cookies would have it. */
+export async function readRefreshToken(page: Page) {
+	const cookies = (await page.context().cookies()).filter(({ name }) =>
+		/-auth-token(\.\d+)?$/.test(name)
+	);
+	const value = cookies
+		.sort((a, b) => a.name.localeCompare(b.name))
+		.map((cookie) => cookie.value)
+		.join("");
+	const session = Buffer.from(value.replace(/^base64-/, ""), "base64url").toString();
+	return (JSON.parse(session) as { refresh_token: string }).refresh_token;
 }
 
 /** Slows down form submits, to see what the page shows meanwhile. */

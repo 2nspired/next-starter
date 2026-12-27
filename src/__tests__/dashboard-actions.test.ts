@@ -17,14 +17,10 @@ vi.mock("@/server/services/item-service", () => ({ itemService: mocks }));
 
 import { addItem, deleteItem, setItemCompleted } from "@/app/(main)/dashboard/actions";
 
+import { toFormData } from "./form-data";
+
 const ID = "3f0c1d4e-8a52-4c7e-9d0b-6a1f2e3d4c5b";
 const services = [mocks.create, mocks.update, mocks.delete];
-
-function form(title: string) {
-	const formData = new FormData();
-	formData.set("title", title);
-	return formData;
-}
 
 describe("dashboard actions", () => {
 	beforeEach(() => {
@@ -34,7 +30,7 @@ describe("dashboard actions", () => {
 	});
 
 	it.each([
-		["addItem", () => addItem({}, form("Buy milk"))],
+		["addItem", () => addItem({}, toFormData({ title: "Buy milk" }))],
 		["setItemCompleted", () => setItemCompleted(ID, true)],
 		["deleteItem", () => deleteItem(ID)],
 	])("%s does nothing for a signed-out visitor", async (_name, call) => {
@@ -46,7 +42,7 @@ describe("dashboard actions", () => {
 	});
 
 	it("acts as the signed-in user and refreshes the page", async () => {
-		expect(await addItem({}, form("  Buy milk "))).toEqual({});
+		expect(await addItem({}, toFormData({ title: "  Buy milk " }))).toEqual({});
 		expect(mocks.create).toHaveBeenCalledWith("user-1", { title: "Buy milk" });
 
 		expect(await setItemCompleted(ID, true)).toEqual({});
@@ -61,8 +57,14 @@ describe("dashboard actions", () => {
 	it("explains invalid input and keeps what the user typed", async () => {
 		const title = "x".repeat(201);
 
-		expect(await addItem({}, form("   "))).toEqual({ error: "Title is required.", title: "   " });
-		expect(await addItem({}, form(title))).toEqual({ error: "Title is too long.", title });
+		expect(await addItem({}, toFormData({ title: "   " }))).toEqual({
+			error: "Title is required.",
+			title: "   ",
+		});
+		expect(await addItem({}, toFormData({ title }))).toEqual({
+			error: "Title is too long.",
+			title,
+		});
 		expect(mocks.create).not.toHaveBeenCalled();
 	});
 
@@ -77,7 +79,7 @@ describe("dashboard actions", () => {
 		const failure = { success: false, error: { code: "NOT_FOUND", message: "Item not found." } };
 		for (const service of services) service.mockResolvedValue(failure);
 
-		expect(await addItem({}, form("Buy milk"))).toEqual({
+		expect(await addItem({}, toFormData({ title: "Buy milk" }))).toEqual({
 			error: "Item not found.",
 			title: "Buy milk",
 		});

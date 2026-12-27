@@ -14,10 +14,11 @@ export default function LoginPage() {
 			<AuthForm
 				action={login}
 				fields={[
-					{ name: "email", label: "Email", autoComplete: "email" },
+					{ name: "email", label: "Email", type: "email", autoComplete: "email" },
 					{
 						name: "password",
 						label: "Password",
+						type: "password",
 						autoComplete: "current-password",
 						aside: (
 							<Link

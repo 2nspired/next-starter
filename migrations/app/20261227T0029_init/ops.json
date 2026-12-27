@@ -433,6 +433,10 @@
         "sql": "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;\nALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;\nALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated"
       },
       {
+        "description": "keep new functions private until a migration grants access",
+        "sql": "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM public"
+      },
+      {
         "description": "drop the grants Supabase may have added by itself",
         "sql": "REVOKE ALL ON public.user_profile, public.item FROM anon, authenticated"
       },
@@ -449,6 +453,10 @@
       {
         "description": "grants are in place",
         "sql": "SELECT bool_and(\n  has_table_privilege('authenticated', t, 'SELECT')\n  AND NOT has_table_privilege('authenticated', t, 'INSERT, UPDATE, DELETE, TRUNCATE')\n  AND NOT has_table_privilege('anon', t, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')\n  AND has_table_privilege('service_role', t, 'SELECT')\n  AND has_table_privilege('service_role', t, 'INSERT')\n  AND has_table_privilege('service_role', t, 'UPDATE')\n  AND has_table_privilege('service_role', t, 'DELETE')\n) FROM unnest(ARRAY['public.item', 'public.user_profile']) AS t"
+      },
+      {
+        "description": "new functions are private",
+        "sql": "SELECT EXISTS (\n  SELECT 1 FROM pg_default_acl\n  WHERE defaclrole = current_user::regrole AND defaclnamespace = 0 AND defaclobjtype = 'f'\n  AND NOT EXISTS (SELECT 1 FROM aclexplode(defaclacl) WHERE grantee = 0)\n)"
       }
     ]
   },
@@ -459,7 +467,12 @@
     "target": {
       "id": "postgres"
     },
-    "precheck": [],
+    "precheck": [
+      {
+        "description": "every existing user has an email address",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM auth.users WHERE email IS NULL)"
+      }
+    ],
     "execute": [
       {
         "description": "create trigger function",
@@ -472,12 +485,20 @@
       {
         "description": "create trigger",
         "sql": "CREATE OR REPLACE TRIGGER on_auth_user_changed\nAFTER INSERT OR UPDATE OF email ON auth.users\nFOR EACH ROW EXECUTE FUNCTION public.sync_user_profile()"
+      },
+      {
+        "description": "create the profiles of users who were here first",
+        "sql": "INSERT INTO public.user_profile (id, email)\nSELECT id, email FROM auth.users\nON CONFLICT (id) DO NOTHING"
       }
     ],
     "postcheck": [
       {
         "description": "trigger exists",
         "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'on_auth_user_changed' AND tgrelid = 'auth.users'::regclass)"
+      },
+      {
+        "description": "every user has a profile",
+        "sql": "SELECT NOT EXISTS (SELECT id FROM auth.users EXCEPT SELECT id FROM public.user_profile)"
       }
     ]
   }

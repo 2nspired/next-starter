@@ -15,6 +15,7 @@ import {
 	renameTemplate,
 	TEMPLATE,
 	usesLocalSupabase,
+	wrongPorts,
 } from "./setup-helpers.ts";
 
 const ENV_FILE = ".env.local";
@@ -105,6 +106,13 @@ const isLocal = usesLocalSupabase(envText);
 // Before anything changes, so a failed start leaves nothing half done.
 if (isLocal && spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0) {
 	stop("Docker isn't running. Start it and run setup again.");
+}
+
+const wrong = isLocal ? wrongPorts(envText, readFileSync("supabase/config.jsonc", "utf8")) : [];
+if (wrong.length > 0) {
+	stop(`${wrong.join(", ")} should use the ports from supabase/config.jsonc.
+  With other ports, setup could change another project's database.
+  Fix them in .env.example, and in ${ENV_FILE} if you have one. Then run setup again.`);
 }
 
 if (name) rename(name);

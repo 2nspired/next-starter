@@ -27,7 +27,7 @@ export function AddItemForm() {
 					autoComplete="off"
 					required
 				/>
-				<Button type="submit" disabled={pending}>
+				<Button type="submit" disabled={pending} focusableWhenDisabled>
 					{pending ? <Spinner /> : <Plus />}
 					Add
 				</Button>
