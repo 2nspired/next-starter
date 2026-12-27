@@ -6,26 +6,17 @@
  * 2. You want to create a new middleware or type of procedure (see Part 3).
  */
 import { initTRPC, TRPCError } from "@trpc/server";
-
 import superjson from "superjson";
-import { ZodError } from "zod";
-import { db } from "@/server/db";
-import { supabaseServerClient } from "@/utilities/supabase/server";
+import { ZodError, z } from "zod";
+
+import { getSessionUser } from "@/lib/auth/session";
+import type { ServiceResult } from "@/server/services/types/service-result";
 
 /**
- * 1. CONTEXT
+ * 1. CONTEXT — shared by the HTTP handler and Server Components
  */
-export const createTRPCContext = async (opts: { headers: Headers }) => {
-	const supabase = await supabaseServerClient();
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
-
-	return {
-		db,
-		session: { user },
-		...opts,
-	};
+export const createTRPCContext = async () => {
+	return { session: { user: await getSessionUser() } };
 };
 
 /**
@@ -34,23 +25,28 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
 const t = initTRPC.context<typeof createTRPCContext>().create({
 	transformer: superjson,
 	errorFormatter({ shape, error }) {
+		const zodError = error.cause instanceof ZodError ? error.cause : null;
+		// An unexpected error can name the database and its user. unwrap() below throws without a
+		// cause, so messages written for users still come through.
+		const isUnexpected = error.code === "INTERNAL_SERVER_ERROR" && error.cause !== undefined;
+
 		return {
 			...shape,
-			data: {
-				...shape.data,
-				zodError: error.cause instanceof ZodError ? error.cause.flatten() : null,
-			},
+			message: isUnexpected
+				? "Something went wrong. Try again."
+				: (zodError?.issues[0]?.message ?? shape.message),
+			data: { ...shape.data, zodError: zodError && z.flattenError(zodError) },
 		};
 	},
 });
 
-export const createCallerFactory = t.createCallerFactory;
 export const createTRPCRouter = t.router;
 
 /**
  * 3. PROCEDURES
  */
 
+/** Logs timings, and adds a small delay in development so request waterfalls stand out. */
 const timingMiddleware = t.middleware(async ({ next, path }) => {
 	const start = Date.now();
 
@@ -61,8 +57,7 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
 
 	const result = await next();
 
-	const end = Date.now();
-	console.log(`[TRPC] ${path} took ${end - start}ms to execute`);
+	console.log(`[TRPC] ${path} took ${Date.now() - start}ms to execute`);
 
 	return result;
 });
@@ -71,14 +66,19 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
 /** Protected (authenticated) procedure — guarantees `ctx.session.user` is not null */
-export const protectedProcedure = t.procedure.use(timingMiddleware).use(({ ctx, next }) => {
-	if (!ctx.session?.user) {
+export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
+	const { user } = ctx.session;
+	if (!user) {
 		throw new TRPCError({ code: "UNAUTHORIZED" });
 	}
-	return next({
-		ctx: {
-			...ctx,
-			session: { ...ctx.session, user: ctx.session.user },
-		},
-	});
+	return next({ ctx: { session: { user } } });
 });
+
+/** Returns a service's data, or throws its error as the matching TRPCError. */
+export function unwrap<T>(result: ServiceResult<T>): T {
+	if (result.success) return result.data;
+	throw new TRPCError({
+		code: result.error.code === "NOT_FOUND" ? "NOT_FOUND" : "INTERNAL_SERVER_ERROR",
+		message: result.error.message,
+	});
+}

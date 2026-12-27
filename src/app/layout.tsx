@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 
-import { AuthProvider } from "@/components/auth/auth-provider";
 import { BreakpointIndicator } from "@/components/dev/breakpoint-indicator";
 import { ThemeProvider } from "@/components/theme/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TRPCReactProvider } from "@/trpc/react";
-import { getAuth } from "@/utilities/auth/server";
 
 import "./globals.css";
 
@@ -23,9 +19,7 @@ export const metadata: Metadata = {
 	description: "A full-stack Next.js starter template",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-	const auth = getAuth();
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html lang="en" className={`${geist.variable} antialiased`} suppressHydrationWarning>
 			<body className="min-h-dvh bg-background">
@@ -35,12 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 					enableSystem
 					disableTransitionOnChange
 				>
-					<AuthProvider loggedIn={auth}>
-						<TRPCReactProvider>
-							{children}
-							<Toaster />
-						</TRPCReactProvider>
-					</AuthProvider>
+					{children}
 				</ThemeProvider>
 				<BreakpointIndicator />
 			</body>

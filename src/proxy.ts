@@ -1,20 +1,19 @@
 import type { NextRequest } from "next/server";
 
-import { updateSession } from "@/utilities/supabase/middleware";
+import { updateSession } from "@/lib/supabase/proxy";
 
-export default async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
 	return await updateSession(request);
 }
 
 export const config = {
 	matcher: [
 		/*
-		 * Match all request paths except:
-		 * - _next/static (static files)
-		 * - _next/image (image optimization files)
-		 * - favicon.ico (favicon file)
-		 * - public asset files
+		 * Everything except files, which anyone may load:
+		 * - _next/static and _next/image
+		 * - paths with an extension, such as /favicon.ico, /robots.txt and /logo.svg
+		 * - generated icons and link previews, and .well-known
 		 */
-		"/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+		"/((?!_next/static|_next/image|\\.well-known/|.*\\.\\w+$|(?:.*/)?(?:icon|apple-icon|opengraph-image|twitter-image)(?:[-/]|$)).*)",
 	],
 };

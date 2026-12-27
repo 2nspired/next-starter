@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
 
 # next.js
 /.next/
@@ -31,11 +33,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (keep .env.example for documentation)
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
 !.env.example
 
 # vercel
@@ -45,5 +43,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# prisma generated client
-prisma/generated/
+# agent skills that ship with Prisma: `npm run skills:sync` copies them from node_modules
+.agents/skills/prisma-*
+.claude/skills/prisma-*
+
+# agent settings and notes for one person
+.claude/settings.local.json
+CLAUDE.local.md

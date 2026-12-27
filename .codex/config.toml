@@ -1,0 +1,12 @@
+# The same MCP servers as .mcp.json, for Codex. Codex reads this once you trust the project.
+
+[mcp_servers.next-devtools]
+command = "npx"
+args = ["-y", "next-devtools-mcp@latest"]
+
+[mcp_servers.shadcn]
+command = "npx"
+args = ["-y", "shadcn@latest", "mcp"]
+
+[mcp_servers.supabase]
+url = "http://127.0.0.1:54321/mcp"

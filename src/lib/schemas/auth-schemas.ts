@@ -1,44 +1,38 @@
 import { z } from "zod";
 
 export const emailSchema = z
-	.email("Invalid email.")
+	.string()
+	.trim()
+	.toLowerCase()
 	.min(1, "Email is required.")
 	.max(250, "Email is too long.")
-	.toLowerCase()
-	.trim();
+	.pipe(z.email("Invalid email."));
 
-export const passwordSchema = z
+/** Rules for new passwords. Keep the minimum in step with supabase/config.jsonc and your hosted project. */
+export const newPasswordSchema = z
 	.string()
 	.min(8, "Password must be at least 8 characters long.")
-	.max(30, "Password must be less than 30 characters long.")
-	.trim();
+	// bcrypt ignores everything after 72 bytes.
+	.refine((value) => new TextEncoder().encode(value).length <= 72, "Password is too long.");
 
 export const loginSchema = z.object({
 	email: emailSchema,
-	password: passwordSchema,
+	// Only checked for presence, so older passwords keep working when the rules above change.
+	password: z.string().min(1, "Password is required."),
 });
 
-export const signupSchema = z
-	.object({
-		email: emailSchema,
-		password: passwordSchema,
-		confirmPassword: passwordSchema,
-	})
-	.refine((data) => data.password === data.confirmPassword, {
-		message: "Passwords do not match.",
-		path: ["confirmPassword"],
-	});
+/** For signing up and for a forgotten password. Both send a link to this address. */
+export const emailOnlySchema = z.object({ email: emailSchema });
+
+/** The link in an email, see supabase/templates. */
+export const emailLinkSchema = z.object({
+	token_hash: z.string().min(1),
+	type: z.enum(["email", "recovery", "invite", "email_change"]),
+});
 
 export const resetPasswordSchema = z
-	.object({
-		password: passwordSchema,
-		confirmPassword: passwordSchema,
-	})
+	.object({ password: newPasswordSchema, confirmPassword: z.string() })
 	.refine((data) => data.password === data.confirmPassword, {
 		message: "Passwords do not match.",
 		path: ["confirmPassword"],
 	});
-
-export type LoginInput = z.infer<typeof loginSchema>;
-export type SignupInput = z.infer<typeof signupSchema>;
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

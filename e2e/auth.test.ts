@@ -1,0 +1,305 @@
+import {
+	admin,
+	choosePassword,
+	createPublicClient,
+	delaySubmits,
+	deleteUserByEmail,
+	expect,
+	getEmailLink,
+	newCredentials,
+	openEmailLink,
+	signIn,
+	test,
+} from "./helpers";
+
+test("sign up, choose a password, use the app and sign out", async ({ page }) => {
+	const { email, password } = newCredentials();
+
+	await page.goto("/signup");
+	await page.getByLabel("Email").fill(email);
+	await page.getByRole("button", { name: "Sign up" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+
+	// Not confirmed yet, so there is no way in.
+	await page.goto("/dashboard");
+	await expect(page).toHaveURL("/login");
+
+	const link = await getEmailLink(email, "Confirm your email");
+	await openEmailLink(page, link);
+	await expect(page).toHaveURL("/auth/reset");
+	await choosePassword(page, password);
+	await expect(page).toHaveURL("/dashboard");
+	await expect(page.getByText(email)).toBeVisible();
+
+	await page.getByLabel("Item title").fill("Buy milk");
+	await page.getByRole("button", { name: "Add" }).click();
+	await page.getByRole("button", { name: 'Mark "Buy milk" as done' }).click();
+	await expect(page.getByRole("button", { name: 'Mark "Buy milk" as not done' })).toBeVisible();
+
+	// Still there after a reload, so it was saved.
+	await page.reload();
+	await expect(page.getByRole("button", { name: 'Mark "Buy milk" as not done' })).toBeVisible();
+	await page.getByRole("button", { name: 'Delete "Buy milk"' }).click();
+	await expect(page.getByText("No items yet")).toBeVisible();
+
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+	await page.goto("/dashboard");
+	await expect(page).toHaveURL("/login");
+
+	await signIn(page, { email, password });
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+
+	// The confirmation link works once.
+	await openEmailLink(page, link);
+	await expect(page).toHaveURL("/auth/error?reason=invalid_link");
+	await expect(page.getByText("This link is invalid or has expired.")).toBeVisible();
+	await page.getByRole("link", { name: "reset your password" }).click();
+	await expect(page).toHaveURL("/auth/forgot");
+
+	await deleteUserByEmail(email);
+});
+
+test("registering someone else's email first gives no access to their account", async ({
+	page,
+}) => {
+	// Straight to Supabase, because the sign-up page doesn't take a password.
+	const attacker = newCredentials();
+	await createPublicClient().auth.signUp(attacker);
+
+	// The owner opens the email, but never gets round to choosing a password.
+	await openEmailLink(page, await getEmailLink(attacker.email, "Confirm your email"));
+	await expect(page).toHaveURL("/auth/reset");
+
+	const { error } = await createPublicClient().auth.signInWithPassword(attacker);
+	expect(error?.code).toBe("invalid_credentials");
+
+	await deleteUserByEmail(attacker.email);
+});
+
+test("signing up with a known address does not reveal the account", async ({
+	page,
+	createUser,
+}) => {
+	const user = await createUser();
+	// An address confirmed seconds ago counts as new, see isFirstConfirmation() in actions.ts.
+	await page.waitForTimeout(5000);
+	await page.goto("/signup");
+	await page.getByLabel("Email").fill(user.email);
+	await page.getByRole("button", { name: "Sign up" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+
+	// The owner of the address gets a way in.
+	await openEmailLink(page, await getEmailLink(user.email, "Your sign-in link"));
+	await expect(page).toHaveURL("/dashboard");
+
+	// Supabase doesn't tell either when asked directly.
+	const { error } = await createPublicClient().auth.signUp(user);
+	expect(error).toBeNull();
+});
+
+test("opening an email link does nothing until the visitor continues", async ({
+	page,
+	createUser,
+}) => {
+	const user = await createUser();
+	await page.goto("/auth/forgot");
+	await page.getByLabel("Email").fill(user.email);
+	await page.getByRole("button", { name: "Send reset link" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+
+	// Email scanners open links too, and someone could send you a link to their own account.
+	const link = await getEmailLink(user.email, "Reset your password");
+	await page.goto(link);
+	await page.goto("/dashboard");
+	await expect(page).toHaveURL("/login");
+
+	await page.goto(link);
+	await delaySubmits(page);
+	await page.getByRole("button", { name: "Choose a new password" }).click();
+	await expect(page.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+	await expect(page).toHaveURL("/auth/reset");
+});
+
+test("a wrong password is refused and keeps the email filled in", async ({ page, createUser }) => {
+	const user = await createUser();
+
+	await page.goto("/login");
+	await page.getByLabel("Email").fill(user.email);
+	await page.getByLabel("Password", { exact: true }).fill("wrong password");
+	await page.getByRole("button", { name: "Sign in" }).click();
+
+	await expect(page.getByText("Invalid login credentials")).toBeVisible();
+	await expect(page.getByLabel("Email")).toHaveValue(user.email);
+	await expect(page.getByLabel("Email")).not.toHaveAttribute("aria-invalid");
+	await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+	await expect(page).toHaveURL("/login");
+
+	// Next.js keeps visited pages alive, but nobody wants to come back to an old error.
+	await page.getByRole("link", { name: "Sign up" }).click();
+	await expect(page).toHaveURL("/signup");
+	await page.getByRole("link", { name: "Sign in" }).click();
+	await expect(page).toHaveURL("/login");
+	await expect(page.getByText("Invalid login credentials")).toBeHidden();
+});
+
+test("an error points at the field that caused it", async ({ page, createUser }) => {
+	await page.goto("/auth/reset");
+	await page.getByLabel("New password").fill("a brand new password");
+	await page.getByLabel("Confirm password").fill("something else");
+	await page.getByRole("button", { name: "Save password" }).click();
+
+	const confirm = page.getByLabel("Confirm password");
+	await expect(confirm).toBeFocused();
+	await expect(confirm).toHaveAttribute("aria-invalid", "true");
+	await expect(confirm).toHaveAccessibleDescription("Passwords do not match.");
+	await expect(page.getByLabel("New password")).not.toHaveAttribute("aria-invalid");
+
+	await signIn(page, await createUser());
+	await delaySubmits(page);
+	const title = page.getByLabel("Item title");
+	await title.fill("   ");
+	await page.getByRole("button", { name: "Add" }).click();
+	await expect(page.getByRole("status", { name: "Loading", exact: true })).toBeVisible();
+	await expect(title).toHaveAccessibleDescription(/title/i);
+});
+
+test("reset a forgotten password", async ({ page, createUser }) => {
+	const user = await createUser();
+	const password = "a brand new password";
+
+	// Another device that is signed in, for example an attacker's.
+	const otherDevice = createPublicClient();
+	const { data: before } = await otherDevice.auth.signInWithPassword(user);
+	const refreshToken = before.session?.refresh_token ?? "";
+	expect(refreshToken).not.toBe("");
+
+	await page.goto("/auth/forgot");
+	await page.getByLabel("Email").fill(user.email);
+	await page.getByRole("button", { name: "Send reset link" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+
+	await openEmailLink(page, await getEmailLink(user.email, "Reset your password"));
+	await expect(page).toHaveURL("/auth/reset");
+	await choosePassword(page, password);
+	await expect(page).toHaveURL("/dashboard");
+
+	const client = createPublicClient();
+	const old = await client.auth.signInWithPassword(user);
+	expect(old.error?.code).toBe("invalid_credentials");
+	const fresh = await client.auth.signInWithPassword({ email: user.email, password });
+	expect(fresh.error).toBeNull();
+
+	// Changing the password ends the other sessions.
+	const refreshed = await otherDevice.auth.refreshSession({ refresh_token: refreshToken });
+	expect(refreshed.error).not.toBeNull();
+});
+
+test("asking for a reset does not reveal whether an account exists", async ({ page }) => {
+	await page.goto("/auth/forgot");
+	await page.getByLabel("Email").fill(newCredentials().email);
+	await page.getByRole("button", { name: "Send reset link" }).click();
+	await expect(page).toHaveURL("/auth/check-email");
+});
+
+test("a password can't be reset without a recovery link", async ({ page }) => {
+	await page.goto("/auth/reset");
+	await choosePassword(page, "a brand new password");
+	await expect(page.getByText("This link has expired.")).toBeVisible();
+});
+
+test("being signed in is not enough to set a new password", async ({ page, createUser }) => {
+	const user = await createUser();
+	await signIn(page, user);
+
+	// Someone at an unlocked computer, who doesn't know the current password.
+	await page.goto("/auth/reset");
+	await choosePassword(page, "a brand new password");
+	await expect(page.getByText("Current password required")).toBeVisible();
+
+	const { error } = await createPublicClient().auth.signInWithPassword(user);
+	expect(error).toBeNull();
+});
+
+test("signing out ends this session only", async ({ page, createUser }) => {
+	const user = await createUser();
+	const otherDevice = createPublicClient();
+	await otherDevice.auth.signInWithPassword(user);
+
+	await signIn(page, user);
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+
+	expect((await otherDevice.auth.refreshSession()).error).toBeNull();
+});
+
+test("the forms work before JavaScript loads", async ({ browser, createUser }) => {
+	const user = await createUser();
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+
+	await page.goto("/login");
+	await page.getByLabel("Email").fill(user.email);
+	await page.getByLabel("Password", { exact: true }).fill(user.password);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page).toHaveURL("/dashboard");
+
+	await page.getByLabel("Item title").fill("Added without JavaScript");
+	await page.getByRole("button", { name: "Add" }).click();
+	await expect(async () => {
+		const { data } = await admin.from("item").select("title").eq("user_id", user.id);
+		expect(data).toEqual([{ title: "Added without JavaScript" }]);
+	}).toPass({ timeout: 5000 });
+
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+	await page.goto("/dashboard");
+	await expect(page).toHaveURL("/login");
+	await context.close();
+});
+
+test("the next user on the same browser never sees the previous user's data", async ({
+	page,
+	createUser,
+}) => {
+	const [first, second] = [await createUser(), await createUser()];
+
+	await signIn(page, first);
+	await page.getByLabel("Item title").fill("First user's secret");
+	await page.getByRole("button", { name: "Add" }).click();
+	await expect(page.getByRole("main").getByText("First user's secret")).toBeVisible();
+	await page.getByRole("button", { name: "Log out" }).click();
+	await expect(page).toHaveURL("/login");
+
+	// Not with the back button either.
+	await page.goBack();
+	await expect(page).toHaveURL("/login");
+	await expect(page.getByText("First user's secret")).toBeHidden();
+
+	await signIn(page, second);
+	await expect(page.getByText("No items yet")).toBeVisible();
+	await expect(page.getByText(first.email)).toBeHidden();
+	await expect(page.getByText("First user's secret")).toBeHidden();
+});
+
+test("when a session ends, the next action leads to /login and the next user starts fresh", async ({
+	page,
+	context,
+	createUser,
+}) => {
+	const [first, second] = [await createUser(), await createUser()];
+	await signIn(page, first);
+	await page.getByLabel("Item title").fill("First user's draft");
+	await context.clearCookies();
+	await page.getByRole("button", { name: "Add" }).click();
+	await expect(page).toHaveURL("/login");
+
+	// No page load in between, so anything the browser still holds would show up here.
+	await page.getByLabel("Email").fill(second.email);
+	await page.getByLabel("Password", { exact: true }).fill(second.password);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.getByText("No items yet")).toBeVisible();
+	await expect(page.getByLabel("Item title")).toHaveValue("");
+	await expect(page.getByText(first.email)).toBeHidden();
+});

@@ -1,0 +1,47 @@
+{
+	"skills": {
+		"next-cache-components-optimizer": {
+			"commit": "91ab2b2d0c2d05c833b7b26949bf76ca485bd90c",
+			"computedHash": "fb37bb1709345039ee9e172ad97df5e80d49c6066f57ba00fb80e660fac3a85f",
+			"skillPath": "skills/next-cache-components-optimizer/SKILL.md",
+			"source": "vercel/next.js",
+			"sourceType": "github"
+		},
+		"next-dev-loop": {
+			"commit": "91ab2b2d0c2d05c833b7b26949bf76ca485bd90c",
+			"computedHash": "6a6adc024e1ce774c17c01dfdf59a3495c52a30d46e8ce0e7d9a3e24ec1108bd",
+			"skillPath": "skills/next-dev-loop/SKILL.md",
+			"source": "vercel/next.js",
+			"sourceType": "github"
+		},
+		"next-partial-prefetching-optimizer": {
+			"commit": "91ab2b2d0c2d05c833b7b26949bf76ca485bd90c",
+			"computedHash": "c4d4d98b669a36694762293387d9a14a4242daa025453a21d766311e5eda759e",
+			"skillPath": "skills/next-partial-prefetching-optimizer/SKILL.md",
+			"source": "vercel/next.js",
+			"sourceType": "github"
+		},
+		"shadcn": {
+			"commit": "7d685c2bd1f478c9227ccf762c5724d98d15bbcd",
+			"computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
+			"skillPath": "skills/shadcn/SKILL.md",
+			"source": "shadcn-ui/ui",
+			"sourceType": "github"
+		},
+		"supabase": {
+			"commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+			"computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+			"skillPath": "skills/supabase/SKILL.md",
+			"source": "supabase/agent-skills",
+			"sourceType": "github"
+		},
+		"supabase-postgres-best-practices": {
+			"commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+			"computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+			"skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+			"source": "supabase/agent-skills",
+			"sourceType": "github"
+		}
+	},
+	"version": 2
+}
