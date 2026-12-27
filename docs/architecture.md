@@ -15,6 +15,7 @@
 | `src/prisma/`             | The database contract, its generated types and the client                |
 | `migrations/`             | Database migrations, made by Prisma                                      |
 | `supabase/`               | Settings and email templates for local Supabase                          |
+| `scripts/`                | `npm run setup`                                                          |
 
 Two of the Supabase clients are there for later, and nothing uses them yet: `client.ts` for live updates
 and file uploads from the browser, and `admin.ts` for admin tasks such as deleting a user.

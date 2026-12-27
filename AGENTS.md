@@ -16,6 +16,7 @@ Most of these had breaking releases in 2026. Look things up before you write cod
 ## Commands
 
 ```bash
+npm run setup            # fresh clone or worktree: installs, starts Supabase, creates the tables
 npm run supabase:start   # local Supabase, needs Docker
 npm run dev              # http://localhost:3000
 npm run lint:fix && npm run type-check && npm test   # run after every change

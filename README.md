@@ -20,50 +20,44 @@ is ready for the screens that need more.
 You need [Docker](https://docs.docker.com/get-docker/) running and Node.js 26. Node 24.15 or later and
 22.22.2 or later work too. You don't need a Supabase account until you deploy.
 
-1. Click **Use this template** on GitHub, clone your new repository, then install:
+1. Click **Use this template** on GitHub and clone your new repository. Or use the GitHub CLI:
 
    ```bash
-   npm install
-   npm run skills:sync
+   gh repo create my-app --template 2nspired/next-starter --private --clone
+   cd my-app
    ```
 
-2. Start Supabase on your computer. The first time downloads a few images.
+2. Set it up with the name you want, then start it:
 
    ```bash
-   npm run supabase:start
-   ```
-
-3. Create your settings file, then paste in the publishable key and the secret key that the last
-   command printed. `npx supabase status` prints them again.
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-4. Create the tables and start the app:
-
-   ```bash
-   npm run db:migrate
+   npm run setup my-app
    npm run dev
    ```
+
+Setup puts the name in place, installs the packages, starts Supabase on your computer, writes
+`.env.local` and creates the tables. The first time also downloads a few images. If it stops, fix what
+it says and run it again.
 
 Open http://localhost:3000 and sign up with any address. The email doesn't leave your computer: open it
 at http://127.0.0.1:54324 and follow the link to choose a password.
 
 ### Make it yours
 
-- Change `name` in `package.json` and `project_id` in `supabase/config.jsonc`. Two projects with the
-  same `project_id` share one local database.
-- Replace "Next Starter" in `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/(main)/layout.tsx` and
-  `AGENTS.md`.
+- Write your own introduction in this file and at the top of `AGENTS.md`, and change `description` in
+  `src/app/layout.tsx`.
 - Build your first feature by copying `item`, the example. When you no longer need it, delete it.
 
-Running several projects at once? Give each its own ports in `supabase/config.jsonc` and `.env.local`.
+**Joining a project, or in a new worktree?** Run `npm run setup` without a name.
+
+**Several projects at once?** They all use the same ports, so stop one before you start the next, with
+`npm run supabase:stop` in its folder. To run them side by side, give each its own ports in
+`supabase/config.jsonc` and `.env.local`.
 
 ## Commands
 
 | Command                                           | What it does                                                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run setup`                                   | Gets a fresh copy ready to run. Add a name to rename the template                                       |
 | `npm run dev`                                     | Starts the app for development                                                                          |
 | `npm run build`, `npm start`                      | Builds and runs the production version                                                                  |
 | `npm run lint`, `npm run lint:fix`                | Checks code style, or fixes it                                                                          |
