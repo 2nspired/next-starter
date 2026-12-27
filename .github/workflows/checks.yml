@@ -48,6 +48,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm ci
+      # Leaves out what the tests don't use, which is more than half of the download. Take a service off
+      # this list once the app needs it.
+      - run: npx supabase start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector
       - run: npm run setup
       - name: Migrations match contract.prisma
         run: npm run db:verify

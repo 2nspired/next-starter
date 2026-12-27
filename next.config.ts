@@ -44,6 +44,9 @@ const nextConfig: NextConfig = {
 	},
 
 	experimental: {
+		// A new git worktree starts with a copy of the most recent build cache, not with an empty one.
+		turbopackSeedCacheFromWorktree: true,
+
 		// Lets the instant() tests in e2e/ run against a production build. Never set it in production.
 		exposeTestingApiInProductionBuild: process.env.EXPOSE_TESTING_API === "1",
 	},

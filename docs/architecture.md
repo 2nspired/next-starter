@@ -104,6 +104,31 @@ For a change that should show at once, use `useOptimistic`, as in `src/component
 With Partial Prefetching, links on the screen fetch the static part of the next page ahead of time, so
 the click feels instant. `next dev` doesn't prefetch. To see it, run `npm run build && npm start`.
 
+### Data that is the same for everyone
+
+Data loads fresh each time, which is right for a user's own data. When every visitor sees the same, such
+as prices or blog posts, cache it:
+
+```tsx
+async function getPrices() {
+	"use cache";
+	cacheLife("hours");
+	cacheTag("prices");
+
+	const result = await priceService.list();
+	// Throwing keeps a failed attempt out of the cache. Let it reach error.tsx: a page that catches it
+	// is saved with the failure in it.
+	if (!result.success) throw new Error(result.error.message);
+	return result.data;
+}
+```
+
+In the Server Action that changes the prices, call `updateTag("prices")` in place of `refresh()`.
+
+- **Never cache a user's own data this way.** Everyone gets the same copy. `getCurrentUser()` uses
+  `"use cache: private"`, which stays in that user's browser.
+- **The build runs this function too,** to make the page static. So the build has to reach the database.
+
 ## Screens that need tRPC
 
 Use tRPC with TanStack Query when a screen has to update by itself, scroll endlessly or share its API
