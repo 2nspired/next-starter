@@ -38,9 +38,10 @@ describe("the project's name", () => {
 			exclude: ["src/__tests__/setup-command.test.ts"],
 		});
 		expect(files).toContain("package.json");
-		const named = files.filter((file) =>
-			/Next Starter|"next-starter"/.test(readFileSync(file, "utf8"))
-		);
+		const named = files.filter((file) => {
+			const text = readFileSync(file, "utf8");
+			return renameTemplate(text, { slug: "x", title: "X" }) !== text;
+		});
 		expect(NAMED_FILES).toEqual(expect.arrayContaining(named));
 	});
 });

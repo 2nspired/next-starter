@@ -63,6 +63,9 @@ Emails sent by local Supabase show up at http://127.0.0.1:54324.
 
 - Pages are static by default. Anything that reads cookies, `params`, `searchParams` or the database
   goes in a component inside `<Suspense>`, so the page around it shows immediately.
+- Cache data only when it is the same for every visitor: `"use cache"` with `cacheLife()` and `cacheTag()`,
+  and `updateTag()` in the action that changes it. Never put a user's own data in it. See
+  [docs/architecture.md](docs/architecture.md#data-that-is-the-same-for-everyone).
 - Fix "blocking route" and "unstable value" errors at the cause. `export const instant = false` only
   hides them.
 

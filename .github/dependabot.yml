@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Everything small arrives in one pull request.
+      minor-and-patch:
+        update-types: [minor, patch]
+      # Major versions come one by one, except packages that only work together.
+      next:
+        patterns: [next, "@next/*"]
+      react:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]
+      prisma:
+        patterns: [prisma, "@prisma/*"]
+      trpc:
+        patterns: ["@trpc/*"]
+      vitest:
+        patterns: [vitest, vite, "@vitejs/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

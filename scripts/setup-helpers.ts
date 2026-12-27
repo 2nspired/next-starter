@@ -31,7 +31,7 @@ export function parseName(input: string): ProjectName {
 	const words = name.split(/[ -]+/).filter(Boolean);
 	return {
 		slug: words.join("-").toLowerCase(),
-		title: isTitle ? name : words.map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "),
+		title: isTitle ? name : words.map((word) => word[0].toUpperCase() + word.slice(1)).join(" "),
 	};
 }
 
@@ -51,7 +51,7 @@ export function fillEmptyValues(text: string, values: Record<string, string>) {
 export function usesLocalSupabase(envText: string) {
 	const { NEXT_PUBLIC_SUPABASE_URL, DIRECT_URL } = parseEnv(envText);
 	return [NEXT_PUBLIC_SUPABASE_URL, DIRECT_URL].every((url) => {
-		const host = url && URL.canParse(url) ? new URL(url).hostname : "";
+		const host = URL.parse(url ?? "")?.hostname;
 		return host === "127.0.0.1" || host === "localhost";
 	});
 }
