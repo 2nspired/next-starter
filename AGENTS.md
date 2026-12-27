@@ -36,7 +36,8 @@ Emails sent by local Supabase show up at http://127.0.0.1:54324.
 - `src/prisma/contract.prisma`: tables, relations and row-level security.
 - `src/env.ts`: every environment variable. Add new ones here and in `.env.example`.
 
-`item` is the worked example. Follow it from `contract.prisma` to `src/app/(main)/dashboard/`.
+`item` is the worked example. Follow it from `contract.prisma` to `src/app/(main)/dashboard/`. For
+settings, passwords and deleting things for good, look at `src/app/(main)/account/`.
 
 ## Rules
 

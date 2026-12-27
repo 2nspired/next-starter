@@ -30,6 +30,27 @@ test.describe("signed out", () => {
 	});
 });
 
+test("a user can't mark their own account as still needing a password", async ({ createUser }) => {
+	// That mark lets /auth/reset skip the current password, see resetPassword() in actions.ts.
+	const user = await createUser();
+	const { data } = await createPublicClient().auth.signInWithPassword(user);
+	await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/user`, {
+		method: "PUT",
+		headers: {
+			apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+			authorization: `Bearer ${data.session?.access_token}`,
+			"content-type": "application/json",
+		},
+		body: JSON.stringify({
+			app_metadata: { needs_password: true },
+			data: { needs_password: true },
+		}),
+	});
+
+	const { data: stored } = await admin.auth.admin.getUserById(user.id);
+	expect(stored.user?.app_metadata).not.toHaveProperty("needs_password");
+});
+
 test("link previews and app icons are not sent to /login", async ({ request }) => {
 	// Nothing is there yet, so 404. With a redirect they would break once you add them.
 	for (const path of ["/opengraph-image", "/icon", "/apple-icon", "/manifest.webmanifest"]) {

@@ -52,6 +52,9 @@ jobs:
       # Leaves out what the tests don't use, which is more than half of the download. Take a service off
       # this list once the app needs it.
       - run: npx supabase start --exclude realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector
+        env:
+          # The default registry limits downloads per address, and GitHub's machines share theirs.
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
       - run: npm run setup
       - name: Migrations match contract.prisma
         run: npm run db:verify

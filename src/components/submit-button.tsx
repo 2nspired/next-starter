@@ -8,13 +8,15 @@ import { Button } from "@/components/ui/button";
 export function SubmitButton({
 	children,
 	pendingLabel,
+	variant,
 }: {
 	children: React.ReactNode;
 	pendingLabel: string;
+	variant?: "default" | "destructive";
 }) {
 	const { pending } = useFormStatus();
 	return (
-		<Button type="submit" className="w-full" disabled={pending}>
+		<Button type="submit" variant={variant} className="w-full" disabled={pending}>
 			{pending ? pendingLabel : children}
 		</Button>
 	);

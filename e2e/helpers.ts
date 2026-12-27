@@ -69,14 +69,19 @@ export async function requestPasswordReset(page: Page, email: string) {
 	await expect(page).toHaveURL("/auth/check-email");
 }
 
+/** The emails to `address` with this subject, newest first. */
+export async function findEmails(address: string, subject: string) {
+	const query = encodeURIComponent(`to:"${address}" subject:"${subject}"`);
+	const found = await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`);
+	const { messages } = (await found.json()) as { messages: { ID: string }[] };
+	return messages;
+}
+
 /** Waits for the newest email to `address` with this subject and returns the link in it. */
 export async function getEmailLink(address: string, subject: string) {
-	const query = encodeURIComponent(`to:"${address}" subject:"${subject}"`);
 	let id = "";
 	await expect(async () => {
-		const found = await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`);
-		const { messages } = (await found.json()) as { messages: { ID: string }[] };
-		id = messages[0]?.ID ?? "";
+		id = (await findEmails(address, subject))[0]?.ID ?? "";
 		expect(id).not.toBe("");
 	}).toPass({ timeout: 10_000 });
 

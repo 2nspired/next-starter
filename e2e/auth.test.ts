@@ -5,6 +5,7 @@ import {
 	delaySubmits,
 	deleteUserByEmail,
 	expect,
+	findEmails,
 	getEmailLink,
 	newCredentials,
 	openEmailLink,
@@ -58,6 +59,9 @@ test("sign up, choose a password, use the app and sign out", async ({ page }) =>
 	await page.getByRole("link", { name: "reset your password" }).click();
 	await expect(page).toHaveURL("/auth/forgot");
 
+	// Choosing the first password isn't a change, so it shouldn't alarm anyone.
+	expect(await findEmails(email, "Your password was changed")).toHaveLength(0);
+
 	await deleteUserByEmail(email);
 });
 
@@ -74,6 +78,17 @@ test("registering someone else's email first gives no access to their account", 
 
 	const { error } = await createPublicClient().auth.signInWithPassword(attacker);
 	expect(error?.code).toBe("invalid_credentials");
+
+	// Later they sign up again, and get another chance to choose one.
+	await page.context().clearCookies();
+	await page.waitForTimeout(5000);
+	await page.goto("/signup");
+	await page.getByLabel("Email").fill(attacker.email);
+	await page.getByRole("button", { name: "Sign up" }).click();
+	await openEmailLink(page, await getEmailLink(attacker.email, "Your sign-in link"));
+	await expect(page).toHaveURL("/auth/reset");
+	await choosePassword(page, "the owner's own password");
+	await expect(page).toHaveURL("/dashboard");
 
 	await deleteUserByEmail(attacker.email);
 });
@@ -168,12 +183,14 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 
 	// Another device that is signed in, for example an attacker's.
 	const otherDevice = createPublicClient();
-	const { data: before } = await otherDevice.auth.signInWithPassword(user);
+	const { data: before, error: signInError } = await otherDevice.auth.signInWithPassword(user);
+	expect(signInError).toBeNull();
 	const refreshToken = before.session?.refresh_token ?? "";
-	expect(refreshToken).not.toBe("");
 
 	await requestPasswordReset(page, user.email);
 
+	// An address confirmed seconds ago counts as new, and new users get no email about it.
+	await page.waitForTimeout(5000);
 	await openEmailLink(page, await getEmailLink(user.email, "Reset your password"));
 	await expect(page).toHaveURL("/auth/reset");
 	await choosePassword(page, password);
@@ -188,6 +205,9 @@ test("reset a forgotten password", async ({ page, createUser }) => {
 	// Changing the password ends the other sessions.
 	const refreshed = await otherDevice.auth.refreshSession({ refresh_token: refreshToken });
 	expect(refreshed.error).not.toBeNull();
+
+	// And the owner hears about it.
+	await getEmailLink(user.email, "Your password was changed");
 });
 
 test("asking for a reset does not reveal whether an account exists", async ({ page }) => {
