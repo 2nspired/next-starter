@@ -36,3 +36,10 @@ export const resetPasswordSchema = z
 		message: "Passwords do not match.",
 		path: ["confirmPassword"],
 	});
+
+/** Asks for the password again before something only the owner may do. */
+export const currentPasswordSchema = z.object({
+	currentPassword: z.string().min(1, "Current password is required."),
+});
+
+export const changePasswordSchema = resetPasswordSchema.safeExtend(currentPasswordSchema.shape);

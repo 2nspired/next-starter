@@ -37,7 +37,8 @@ Without that block, a push would set the live site's address to `localhost` and 
 Afterwards, look in the dashboard:
 
 - **Authentication > Emails**: "Confirm sign up", "Magic link" and "Reset password" match `supabase/templates/`. If not,
-  paste them in. The app doesn't work with Supabase's own templates.
+  paste them in. The app doesn't work with Supabase's own templates. "Password changed", under the
+  security emails, is on.
 - **Authentication > Emails > SMTP Settings**: add your own email provider. Supabase's built-in one is
   for trying things out and sends very few emails per hour.
 - **Authentication > Sign In / Providers > Email**: confirming emails is on, changing a password requires
@@ -82,11 +83,12 @@ The app doesn't need `DIRECT_URL`. Don't set `EXPOSE_TESTING_API`: it is for the
 
 ## Checklist
 
-- [ ] Sign up, choose a password, reset it and sign out on the live site.
+- [ ] Sign up, choose a password, reset it, change it, and delete the account on the live site.
 - [ ] **Advisors** in the Supabase dashboard shows no security warnings.
 - [ ] Emails come from your own provider.
-- [ ] [CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha) is on, if anyone can sign up. The
-      forms need the widget added first.
+- [ ] [CAPTCHA](https://supabase.com/docs/guides/auth/auth-captcha) is on, if anyone can sign up. It stops
+      bots that call Supabase directly. The app's own forms skip it, because the server uses the secret
+      key. To protect those too, add the widget and check its answer in the Server Action.
 - [ ] Backups cover what you can't afford to lose. The Free plan has no downloadable backups, and may
       pause a project that isn't used.
 - [ ] `npm audit` shows nothing serious.

@@ -48,3 +48,21 @@ test("the dashboard shell shows before the user and items load", async ({
 	await expect(page.getByText("No items yet")).toBeVisible();
 	await expect(page.getByText(user.email)).toBeVisible();
 });
+
+test("the account shell shows before the user loads", async ({ page, baseURL, createUser }) => {
+	const user = await createUser();
+	await signIn(page, user);
+
+	await instant(
+		page,
+		async () => {
+			await page.goto("/account");
+			await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+			await expect(page.getByLabel("Current password")).toBeVisible();
+			await expect(page.getByRole("status", { name: "Loading your name" })).toBeVisible();
+		},
+		{ baseURL }
+	);
+
+	await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+});

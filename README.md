@@ -9,7 +9,7 @@ is ready for the screens that need more.
 | Part      | What it uses                                                                                                   |
 | --------- | -------------------------------------------------------------------------------------------------------------- |
 | Framework | [Next.js 16](https://nextjs.org) with Cache Components and Partial Prefetching, React 19                       |
-| Sign-in   | [Supabase Auth](https://supabase.com/docs/guides/auth), email and password                                     |
+| Sign-in   | [Supabase Auth](https://supabase.com/docs/guides/auth), email and password, with an account page               |
 | Database  | [Prisma 8](https://www.prisma.io/docs) on Supabase Postgres                                                    |
 | API       | [tRPC 11](https://trpc.io) with [TanStack Query 5](https://tanstack.com/query)                                 |
 | UI        | [Tailwind CSS 4](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) on Base UI, dark mode            |

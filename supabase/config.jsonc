@@ -298,16 +298,16 @@
 					"subject": "Reset your password",
 					"content_path": "./supabase/templates/recovery.html"
 				}
-			}
+			},
 
-			// Uncomment to customize notification email template
-			// "notification": {
-			//   "password_changed": {
-			//     "enabled": true,
-			//     "subject": "Your password has been changed",
-			//     "content_path": "./supabase/templates/password_changed_notification.html"
-			//   }
-			// },
+			// Tells the owner when someone else changed their password.
+			"notification": {
+				"password_changed": {
+					"enabled": true,
+					"subject": "Your password was changed",
+					"content_path": "./supabase/templates/password_changed.html"
+				}
+			}
 		},
 
 		"sms": {

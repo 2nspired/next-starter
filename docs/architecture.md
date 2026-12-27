@@ -40,8 +40,18 @@ confirm it.
 **Links in emails** open `/auth/confirm`, which shows a button before it uses the link. Email scanners
 open links too, and would use them up.
 
-**Changing the password** works right after opening a link from an email. With a normal session, Supabase
-also wants the current password, and there is no page for that yet.
+A new account gets a random password until the owner has chosen one, and `needs_password` in its
+`app_metadata` marks it. Both are set with the secret key, so Supabase doesn't email a new user that their
+password was changed.
+
+**Changing the password** happens on `/account` and takes the current one. Right after opening a link from
+an email, `/auth/reset` does it without. Either way Supabase signs the user out on other devices and
+emails them, so they notice when it wasn't them.
+
+**Deleting an account**, also on `/account`, asks for the password again. It deletes the user in Supabase,
+and the database deletes their profile and everything that belongs to it. For your own tables that takes a
+relation to `UserProfile` with `onDelete: Cascade`, like `Item` has. If you add file uploads, delete the
+user's files first: Supabase refuses to delete a user who still owns some.
 
 To add Google or another provider, follow
 [Supabase's guide](https://supabase.com/docs/guides/auth/social-login). It needs a new route for the code
@@ -168,7 +178,7 @@ Render `<Feed />` inside `<Suspense>` like any other part that loads data.
 - **Unit tests** (`src/__tests__/`) cover services, Server Actions, validation and tRPC with a fake
   database.
 - **End-to-end tests** (`e2e/`) use a production build, a real browser and local Supabase. They cover
-  the sign-in flows, check that one user can't reach another user's data, and check what shows before
+  the sign-in flows and the account page, check that one user can't reach another user's data, and check what shows before
   the server answers. The run also fails if Next.js logged a rendering error.
 
 They refuse to run against a hosted project, because they create and delete users.
