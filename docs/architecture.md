@@ -17,8 +17,8 @@
 | `supabase/`               | Settings and email templates for local Supabase                          |
 | `scripts/`                | `npm run setup`                                                          |
 
-Two of the Supabase clients are there for later, and nothing uses them yet: `client.ts` for live updates
-and file uploads from the browser, and `admin.ts` for admin tasks such as deleting a user.
+One of the Supabase clients is there for later, and nothing uses it yet: `client.ts`, for live updates and
+file uploads from the browser.
 
 ## Sign-in
 
