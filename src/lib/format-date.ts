@@ -10,6 +10,16 @@ export function formatDate(date: Date | string): string {
 	return dateFormatter.format(new Date(date));
 }
 
+const dayFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+/**
+ * For a date without a time, such as "2026-06-15" from a date field. formatDate() would show the day
+ * before to everyone west of London.
+ */
+export function formatDay(day: string): string {
+	return dayFormatter.format(new Date(day));
+}
+
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
